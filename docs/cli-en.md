@@ -25,6 +25,13 @@ nantianmen provider model-add <pid> <name>  # add manually (v0.3.15+ prompts Cap
 nantianmen provider model-edit <pid> <mid> --input=0.1 --output=0.5 --cache=0.01
 nantianmen provider default <pid> <mid>     # set as default
 
+# Model management (global view across providers)
+nantianmen models ls                        # list all models; embedding models get a dim=768 / dim=native column
+nantianmen models rm <pid> <mid>            # delete a model
+nantianmen models setdefault <pid> <mid>    # set as the default chat model
+nantianmen models setdefault-embedding <pid> <mid>   # set as the default embedding model
+nantianmen models setdim <pid> <mid> <dim>  # truncation target dimension for an embedding model (0 = native, 1..2048)
+
 # API Keys
 nantianmen apikey new                            # interactive: name/note + model authorization multi-select
 nantianmen apikey ls                             # shows auth: N (granted model count)

@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v0.5.3] — 2026-12-07
+
+### Added — Embedding dimension truncation (MRL middle layer)
+
+Upstream embedding models (LM Studio / llama.cpp) **honor no downscaling parameter** — `dimensions` only works for OpenAI's official `text-embedding-3` family, and `embedding_dimensions` / `truncate_dim` are equally ignored. So the reduction has to happen gateway-side: take the first N dimensions and **re-normalize L2** (the upstream returns a normalized vector, so a slice has norm < 1; without renormalizing, downstream cosine similarity drifts).
+
+- New `models.embedding_dim INTEGER NOT NULL DEFAULT 768` column (schema + automatic migration). **0 = no truncation** (use the upstream native dimension), matching the pre-0.5.3 behavior exactly.
+- `modelmap.Entry` carries `EmbeddingDim`; `ProxyEmbeddingRequest` truncates and re-normalizes according to it after parsing the upstream response.
+- New API surface: `PUT /api/admin/providers/{id}/models/{modelId}` accepts `embedding_dim` (0 or 1..2048, out of range → 400). The 2048 ceiling comes from pgvector's 2000-dimension HNSW index limit — anything higher cannot be indexed downstream.
+- **CLI**: new `models setdim <provider-id> <model-id> <dim>` subcommand; `models ls` appends a `dim=768` / `dim=native` column for embedding models.
+- **Desktop**: the "Model Management → Edit Model Settings" panel shows an "Embedding Dim" input for embedding models (default 768, max 2048, 0 = no truncation); the model list gains a dimension tag after the model name (`768d` / `native`). Chinese / English / Japanese strings added.
+- New `server/internal/llm/proxy_test.go` covers the truncation logic (no truncation / truncate + renormalize / target larger than upstream / multiple vectors / client receives 768 floats after serialization).
+
+### Note — Switching the embedding model still requires re-embedding the downstream vector store
+
+Dimension truncation solves "upstream native dimension > downstream column constraint", **not "the model changed"**. Stored vectors live in the old model's space; new queries use the new model's space, and the two are not comparable → semantic retrieval **degrades silently** (no error, just garbage hits). The gateway performs no space migration; after switching the default embedding model, the consumer must re-embed the downstream vector store (pgvector / Chroma / …) in full.
+
+### Fixed — Dimension tag mis-binding in the Desktop model list
+
+After the dimension tag was added to the model list, the pre-existing `v-else` branch re-bound onto the tag element → **chat models also rendered a purple `768d` tag**. Changed to `v-if="m.capability !== 'embedding'"` so the dimension tag appears only for embedding models.
+
+### Changed — Version bump to 0.5.3 (all three components)
+
+- Version source of truth bumped in all three places: `cli/main.go` (`ClientVersion`), `server/internal/api/router.go` (`ServerVersion`), `desktop/package.json` (`version`). Desktop reads its own version from `package.json` at runtime (`App.vue`), so the CLI/Server/Desktop handshake stays consistent.
+- README / README-en status badge → `v0.5.3`.
+- Windows binaries are **not** code-signed (no Authenticode, `signAndEditExecutable: false`, no `CSC_*` / certificate in CI). macOS is likewise unsigned (`identity: null`, `CSC_IDENTITY_AUTO_DISCOVERY: false`).
+
+## [v0.5.1] — 2026-08-20
+
 ### Changed — macOS desktop: arm64 only (since v0.5.1)
 
 - **From v0.5.1 onward, macOS is built exclusively for arm64 (Apple Silicon); Intel Mac (amd64/x64) builds are dropped.**

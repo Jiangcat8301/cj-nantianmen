@@ -17,7 +17,7 @@
 | GET/PUT | `/api/admin/settings` | Bearer M | 读/写 host + port |
 | GET/POST/PUT/DELETE | `/api/admin/providers` | Bearer M | Provider CRUD |
 | PUT | `/api/admin/providers/:id/models/:mid/default` | Bearer M | 设置默认模型 |
-| PUT | `/api/admin/providers/:id/models/:mid` | Bearer M | 编辑模型定价 |
+| PUT | `/api/admin/providers/:id/models/:mid` | Bearer M | 编辑模型定价；向量模型可传 `embedding_dim`（0=不截断，或 1..2048，越界 400） |
 | POST | `/api/admin/providers/:id/models/refresh` | Bearer M | 重新拉取 Provider 模型列表 |
 | POST | `/api/admin/providers/:id/models` | Bearer M | 手动添加 model 名称 |
 | GET/POST/PUT/DELETE | `/api/admin/api-keys` | Bearer M | API Key CRUD（**v0.2.14 Fixed**：已改为 JOIN models 表读取 assigned_model，不再读旧列） |

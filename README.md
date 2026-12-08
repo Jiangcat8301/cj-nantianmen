@@ -4,7 +4,7 @@
 >
 > *One Key to Summon All Models, Protocols Bent to Will*
 
-[![Status](https://img.shields.io/badge/status-v0.5.1--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.5.3--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
@@ -125,6 +125,22 @@ CLI / Desktop ──(Bearer M=md5(pwd))──► /api/admin/*
 
 ⚠️ 部分杀软（Defender SmartScreen / 360 / AVG 等）会把 `frpc.exe` 标记为潜在威胁并自动 quarantine（frp 已知问题 [issue #3637](https://github.com/fatedier/frp/issues/3637)）。下载后如发现 binary 消失，把 `%APPDATA%\cj-nantianmen\frpc\frpc.exe` 加入白名单后重新点击「下载最新版 FRPC」。生产部署建议 FRPS 配置 `tls.force = true` + `allowPorts` 白名单。
 
+## Embedding 维度裁剪
+
+上游 embedding 模型（LM Studio / llama.cpp）**不认任何降维参数** —— `dimensions` 只对 OpenAI 官方 `text-embedding-3` 系列生效，`embedding_dimensions` / `truncate_dim` 同样无效。降维只能在网关侧做：**截前 N 维 + 重新 L2 归一化**（上游给的是归一向量，切片后 norm < 1，不归一下游 cosine 会失真）。
+
+每个向量模型可单独设置截断目标维度：
+
+| 面 | 用法 |
+|---|---|
+| Admin API | `PUT /api/admin/providers/{id}/models/{modelId}` 传 `embedding_dim`（`0` = 不截断，或 `1..2048`，越界返回 400） |
+| CLI | `nantianmen models setdim <provider-id> <model-id> <dim>`；`nantianmen models ls` 对向量模型追加 `dim=768` / `dim=native` 列 |
+| Desktop | 「模型管理 → 编辑模型设置」对向量模型显示「向量维度」输入（默认 768、最大 2048、0 = 不截断）；模型列表在模型名后挂维度标签 |
+
+`0` = 不截断（用上游原生维度）。上限 2048 来自 pgvector 的 HNSW 索引天花板（2000 维），再高下游建不出索引。
+
+⚠️ **换 embedding 模型 ≠ 换维度**。存量向量属于旧模型的空间，新查询用的是新模型的空间，跨空间不可比 → 语义检索会**静默劣化**（不报错，只是返回垃圾结果）。换模型必须把下游向量库全量重嵌。
+
 ## API 文档
 
 详细端点列表参见 [docs/api.md](./docs/api.md)。
@@ -159,7 +175,7 @@ nantianmen-cli.exe provider ls     # 列 provider
 cd desktop
 npm install
 npm run electron:dev          # dev：spawn server binary，conf+db 写到 user-data/cj-nantianmen/
-npm run electron:build        # 出包到 ../releases/nantianmen-0.4.23-win-x64.exe
+npm run electron:build        # 出包到 ../releases/nantianmen-<版本>-win-x64.exe
 # 双击 Nantianmen.exe，conf+db 落到 ~/.cj-nantianmen/（持久）
 ```
 

@@ -2,7 +2,7 @@
 
 > **One Key to Summon All Models, Protocols Bent to Will**
 
-[![Status](https://img.shields.io/badge/status-v0.5.1--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.5.3--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
@@ -121,6 +121,22 @@ When `auto_start` is enabled, Desktop boots also spawn frpc; on Desktop exit `ta
 
 ⚠️ Some antivirus products (Defender SmartScreen, 360, AVG, …) flag `frpc.exe` as a potential threat and quarantine it automatically — a known issue with frp, see [issue #3637](https://github.com/fatedier/frp/issues/3637). If the binary disappears after download, whitelist `%APPDATA%\cj-nantianmen\frpc\frpc.exe` and click "Download latest FRPC" again. For production deployments we recommend FRPS `tls.force = true` plus an `allowPorts` allowlist.
 
+## Embedding Dimension Truncation
+
+Upstream embedding models (LM Studio / llama.cpp) **honor no downscaling parameter** — `dimensions` only works for OpenAI's official `text-embedding-3` family, and `embedding_dimensions` / `truncate_dim` are equally ignored. The reduction has to happen gateway-side: **take the first N dimensions and re-normalize L2** (the upstream returns a normalized vector, so a slice has norm < 1; without renormalizing, downstream cosine similarity drifts).
+
+Each embedding model carries its own truncation target:
+
+| Surface | Usage |
+|---|---|
+| Admin API | `PUT /api/admin/providers/{id}/models/{modelId}` with `embedding_dim` (`0` = no truncation, or `1..2048`; out of range → 400) |
+| CLI | `nantianmen models setdim <provider-id> <model-id> <dim>`; `nantianmen models ls` appends a `dim=768` / `dim=native` column for embedding models |
+| Desktop | "Model Management → Edit Model Settings" shows an "Embedding Dim" input for embedding models (default 768, max 2048, 0 = no truncation); the model list gains a dimension tag after the model name |
+
+`0` = no truncation (use the upstream native dimension). The 2048 ceiling comes from pgvector's 2000-dimension HNSW index limit — anything higher cannot be indexed downstream.
+
+⚠️ **Switching the embedding model ≠ switching the dimension.** Stored vectors live in the old model's space; new queries use the new model's space, and the two are not comparable → semantic retrieval **degrades silently** (no error, just garbage hits). Changing the model requires re-embedding the downstream vector store in full.
+
 ## API Reference
 
 Full endpoint list: see [docs/api-en.md](./docs/api-en.md).
@@ -155,7 +171,7 @@ nantianmen-cli.exe provider ls     # list providers
 cd desktop
 npm install
 npm run electron:dev          # dev: spawns server binary
-npm run electron:build        # outputs ../releases/nantianmen-0.4.23-win-x64.exe
+npm run electron:build        # outputs ../releases/nantianmen-<version>-win-x64.exe
 ```
 
 ## Tech Stack

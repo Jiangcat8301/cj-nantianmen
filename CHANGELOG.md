@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.5.3] — 2026-12-07
+
+### Added — Embedding 维度裁剪（MRL 中间层）
+
+上游 embedding 模型（LM Studio / llama.cpp）**不认任何降维参数** —— `dimensions` 只对 OpenAI 官方 `text-embedding-3` 系列生效，`embedding_dimensions` / `truncate_dim` 同样无效。所以降维只能在网关侧做：截前 N 维 + **重新 L2 归一化**（上游给的是归一向量，切片后 norm<1，不归一会让下游 cosine 失真）。
+
+- `models` 表新增 `embedding_dim INTEGER NOT NULL DEFAULT 768` 列（schema + 自动 migration）。**0 = 不截断**（用上游原生维度），与 0.5.3 之前的行为完全一致。
+- `modelmap.Entry` 带出 `EmbeddingDim`；`ProxyEmbeddingRequest` 在上游响应解析后按该值截断并重新归一化。
+- 新增 API：`PUT /api/admin/providers/{id}/models/{modelId}` 接受 `embedding_dim`（0 或 1..2048，越界返回 400）。上限 2048 是因为 pgvector 的 HNSW 索引上限为 2000 维，再高下游建不出索引。
+- **CLI**：新增 `models setdim <provider-id> <model-id> <dim>` 子命令；`models ls` 对向量模型追加 `dim=768` / `dim=native` 列。
+- **Desktop**：「模型管理 → 编辑模型设置」面板对向量模型显示「向量维度」输入（默认 768、最大 2048、0 = 不截断）；模型列表在模型名后追加维度 tag（`768d` / `原生`）。中/英/日三语文案同步。
+- 新增 `server/internal/llm/proxy_test.go` 覆盖截断逻辑（不截断 / 截断+归一化 / 目标大于上游维度 / 多条向量 / 序列化后客户端实收 768 个 float）。
+
+### Note — 换 embedding 模型仍需全量重嵌下游向量库
+
+维度裁剪解决的是「上游原生维度 > 下游列约束」，**不解决「换了模型」**。存量向量属于旧模型的空间，新查询用的是新模型的空间，跨空间不可比 → 语义检索会**静默劣化**（不报错，只是返回垃圾结果）。网关不做空间迁移；换默认 embedding 模型后，使用方必须把下游向量库（pgvector / Chroma 等）全量重嵌。
+
+### Fixed — Desktop 模型列表的维度标签错绑
+
+在模型列表插入维度 tag 后，原有的 `v-else` 分支会错绑到 tag 元素上 → **chat 模型也被渲染出紫色 `768d` 标签**。改为 `v-if="m.capability !== 'embedding'"` 显式按能力区分，维度 tag 只对向量模型出现。
+
+### Changed — 三端版本号统一升到 0.5.3
+
+- 三处版本源全部 bump：`cli/main.go`（`ClientVersion`）、`server/internal/api/router.go`（`ServerVersion`）、`desktop/package.json`（`version`）。Desktop 运行期从 `package.json` 读自己的版本（`App.vue`），CLI/Server/Desktop 握手版本保持一致。
+- README / README-en 状态徽章 → `v0.5.3`。
+- Windows 产物**未做代码签名**（无 Authenticode，`signAndEditExecutable: false`，CI 里没有 `CSC_*` / 证书配置）。macOS 同样未签名（`identity: null`，`CSC_IDENTITY_AUTO_DISCOVERY: false`）。
+
 ## [v0.5.1] — 2026-08-20
 
 ### Changed — macOS 桌面只发布 arm64 版（v0.5.1 起）

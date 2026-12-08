@@ -17,7 +17,7 @@ Nantianmen exposes two classes of HTTP endpoints:
 | GET/PUT | `/api/admin/settings` | Bearer M | Read/write host + port |
 | GET/POST/PUT/DELETE | `/api/admin/providers` | Bearer M | Provider CRUD |
 | PUT | `/api/admin/providers/:id/models/:mid/default` | Bearer M | Set default model |
-| PUT | `/api/admin/providers/:id/models/:mid` | Bearer M | Edit model pricing |
+| PUT | `/api/admin/providers/:id/models/:mid` | Bearer M | Edit model pricing; embedding models accept `embedding_dim` (0 = no truncation, or 1..2048, out of range → 400) |
 | POST | `/api/admin/providers/:id/models/refresh` | Bearer M | Re-fetch provider model list |
 | POST | `/api/admin/providers/:id/models` | Bearer M | Manually add a model name |
 | GET/POST/PUT/DELETE | `/api/admin/api-keys` | Bearer M | API key CRUD (**v0.2.14 Fixed**: now JOINs the models table for assigned_model, no longer reads the dropped column) |

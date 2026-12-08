@@ -26,6 +26,13 @@ nantianmen provider model-add <pid> <name>  # 手动添加（v0.3.15+ 交互提�
 nantianmen provider model-edit <pid> <mid> --input=0.1 --output=0.5 --cache=0.01
 nantianmen provider default <pid> <mid>     # 设为默认
 
+# 模型管理（跨 provider 全局视图）
+nantianmen models ls                        # 列出全部模型；向量模型追加 dim=768 / dim=native 列
+nantianmen models rm <pid> <mid>            # 删除模型
+nantianmen models setdefault <pid> <mid>    # 设为默认 chat 模型
+nantianmen models setdefault-embedding <pid> <mid>   # 设为默认向量模型
+nantianmen models setdim <pid> <mid> <dim>  # 向量模型的截断目标维度（0=不截断用原生维度，1..2048）
+
 # API Key
 nantianmen apikey new                            # 交互: name/note + 授权模型多选
 nantianmen apikey ls                             # 含 auth: N (授权数)
