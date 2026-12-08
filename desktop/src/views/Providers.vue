@@ -87,7 +87,9 @@
                 <span>{{ m.model_name }}</span>
                 <!-- ponytail: v0.3.15 — chat/embedding capability tag; embedding = blue, chat = muted gray -->
                 <span v-if="m.capability === 'embedding'" class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">embedding</span>
-                <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">chat</span>
+                <!-- ponytail: v0.5.3 — embedding dim tag. 0 = native (no truncation). -->
+                <span v-if="m.capability === 'embedding'" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">{{ m.embedding_dim ? m.embedding_dim + 'd' : t('dim_native') }}</span>
+                <span v-if="m.capability !== 'embedding'" class="text-[10px] px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">chat</span>
                 <span v-if="m.deleted_at" class="text-xs text-red-400">{{ t('deleted_badge') }}</span>
                 <span v-else-if="m.is_disabled" class="text-xs text-red-400">{{ t('disabled_badge') }}</span>
                 <button @click="copyModelId(p.name, m.model_name)" class="text-gray-600 hover:text-emerald-400 text-xs inline-flex items-center" :title="t('copy')"><span class="iconfont icon-copy"></span></button>
@@ -200,6 +202,12 @@
             <label class="text-xs text-gray-400">{{ t('fld_input_price') }} ({{ t('per_million') }})</label>
             <input v-model.number="editModelForm.input_price" type="number" step="0.0001" min="0" class="w-full mt-1 px-3 py-2 bg-gray-900 rounded border border-gray-700 text-sm" />
           </div>
+          <!-- ponytail: v0.5.3 — embedding dim (MRL truncation target). Only for embedding models. -->
+          <div v-if="editModelForm.capability === 'embedding'">
+            <label class="text-xs text-gray-400">{{ t('fld_embedding_dim') }}</label>
+            <input v-model.number="editModelForm.embedding_dim" type="number" step="1" min="0" max="2048" class="w-full mt-1 px-3 py-2 bg-gray-900 rounded border border-gray-700 text-sm" />
+            <p class="text-xs text-gray-600 mt-1">{{ t('fld_embedding_dim_hint') }}</p>
+          </div>
           <div>
             <label class="text-xs text-gray-400">{{ t('fld_output_price') }} ({{ t('per_million') }})</label>
             <input v-model.number="editModelForm.output_price" type="number" step="0.0001" min="0" class="w-full mt-1 px-3 py-2 bg-gray-900 rounded border border-gray-700 text-sm" />
@@ -231,7 +239,7 @@ const form = ref({ name: '', protocol: 'openai', base_url: '', api_key: '' })
 const showAddModel = ref(false)
 const modelForm = ref({ providerId: null, model_name: '', capability: 'chat' })
 const showEditModel = ref(false)
-const editModelForm = ref({ providerId: null, modelId: null, model_name: '', capability: 'chat', input_price: 0, output_price: 0, cache_hit_price: 0 })
+const editModelForm = ref({ providerId: null, modelId: null, model_name: '', capability: 'chat', input_price: 0, output_price: 0, cache_hit_price: 0, embedding_dim: 768 })
 
 const load = async () => {
   try { const { data } = await api.listProviders(); providers.value = data } catch {}
@@ -371,18 +379,28 @@ const deleteProvider = async (id) => {
 const closeModal = () => { showAdd.value = false; editing.value = null; form.value = { name: '', protocol: 'openai', base_url: '', api_key: '' } }
 
 const openEditModel = (providerId, m) => {
-  editModelForm.value = { providerId, modelId: m.id, model_name: m.model_name, capability: m.capability || 'chat', input_price: m.input_price || 0, output_price: m.output_price || 0, cache_hit_price: m.cache_hit_price || 0 }
+  editModelForm.value = { providerId, modelId: m.id, model_name: m.model_name, capability: m.capability || 'chat', input_price: m.input_price || 0, output_price: m.output_price || 0, cache_hit_price: m.cache_hit_price || 0, embedding_dim: m.embedding_dim ?? 768 }
   showEditModel.value = true
 }
 
 const saveEditModel = async () => {
   try {
-    await api.updateModel(editModelForm.value.providerId, editModelForm.value.modelId, {
+    const payload = {
       input_price: editModelForm.value.input_price,
       output_price: editModelForm.value.output_price,
       cache_hit_price: editModelForm.value.cache_hit_price,
       capability: editModelForm.value.capability,
-    })
+    }
+    // ponytail: v0.5.3 — only send embedding_dim for embedding models (chat models keep theirs).
+    if (editModelForm.value.capability === 'embedding') {
+      const dim = Number(editModelForm.value.embedding_dim)
+      if (!Number.isInteger(dim) || dim < 0 || dim > 2048) {
+        alert(t('fld_embedding_dim') + ': 0..2048')
+        return
+      }
+      payload.embedding_dim = dim
+    }
+    await api.updateModel(editModelForm.value.providerId, editModelForm.value.modelId, payload)
     showEditModel.value = false
     await fetchModels(editModelForm.value.providerId)
   } catch (e) {

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS models (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   deleted_at TEXT DEFAULT NULL,
   capability TEXT NOT NULL DEFAULT 'chat',
+  embedding_dim INTEGER NOT NULL DEFAULT 768,
   UNIQUE(provider_id, model_name)
 );
 CREATE TABLE IF NOT EXISTS api_keys (
@@ -129,6 +130,7 @@ func runMigrations() {
 		{"models", "cache_hit_price", "REAL NOT NULL DEFAULT 0"},
 		{"communication_log", "duration_ms", "INTEGER DEFAULT NULL"},
 		{"models", "capability", "TEXT NOT NULL DEFAULT 'chat'"},
+		{"models", "embedding_dim", "INTEGER NOT NULL DEFAULT 768"},
 		{"providers", "deleted_at", "TEXT DEFAULT NULL"},
 		{"models", "deleted_at", "TEXT DEFAULT NULL"},
 		{"api_keys", "assigned_model_id", "INTEGER DEFAULT NULL"},

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -363,6 +364,46 @@ var embedWhitelist = map[string]bool{
 	"model": true, "input": true, "encoding_format": true, "dimensions": true, "user": true,
 }
 
+// ponytail: v0.5.3 — MRL 截断中间层。上游（LM Studio / llama.cpp）不认任何降维参数
+// （dimensions 只对 OpenAI 官方 text-embedding-3 系列生效），所以降维只能在网关侧做：
+// 截前 N 维 + 重新 L2 归一化。上游给的是归一化向量，切片后 norm<1，不归一会让下游 cosine 失真。
+// target<=0 表示不截断（保持与 v0.5.2 完全一致的行为）。
+// 返回截断后的实际维度，未截断时返回原维度。
+func truncateEmbeddingDim(data []interface{}, target int) int {
+	dim := 0
+	for _, d := range data {
+		e, ok := d.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		emb, ok := e["embedding"].([]interface{})
+		if !ok {
+			continue
+		}
+		if dim == 0 {
+			dim = len(emb)
+		}
+		if target <= 0 || len(emb) <= target {
+			continue
+		}
+		vec := make([]float64, target)
+		norm := 0.0
+		for i := 0; i < target; i++ {
+			v, _ := emb[i].(float64)
+			vec[i] = v
+			norm += v * v
+		}
+		if norm = math.Sqrt(norm); norm > 0 {
+			for i := range vec {
+				vec[i] /= norm
+			}
+		}
+		e["embedding"] = vec
+		dim = target
+	}
+	return dim
+}
+
 func ProxyEmbeddingRequest(body map[string]interface{}, apiKeyID int64, w http.ResponseWriter) (interface{}, error) {
 	model := fmt.Sprint(body["model"])
 	// ponytail: "Nantianmen-default-embedding" / "auto" / "" → default embedding model (server-side resolution).
@@ -442,13 +483,11 @@ func ProxyEmbeddingRequest(body map[string]interface{}, apiKeyID int64, w http.R
 
 	var jsonData map[string]interface{}
 	json.Unmarshal(bodyText, &jsonData)
+	// ponytail: v0.5.3 — MRL 截断中间层。按模型配置的 embedding_dim 截前 N 维并重新 L2 归一化。
+	// embedding_dim=0 时 truncateEmbeddingDim 原样返回，行为与 v0.5.2 完全一致。
 	dim := 0
-	if data, ok := jsonData["data"].([]interface{}); ok && len(data) > 0 {
-		if e, ok := data[0].(map[string]interface{}); ok {
-			if emb, ok := e["embedding"].([]interface{}); ok {
-				dim = len(emb)
-			}
-		}
+	if data, ok := jsonData["data"].([]interface{}); ok {
+		dim = truncateEmbeddingDim(data, entry.EmbeddingDim)
 	}
 	stats.Record(stats.RecordInput{
 		APIKeyID: apiKeyID, ProviderID: entry.Provider.ID, ModelID: entry.ModelID, ModelName: entry.ModelName, RequestCount: 1,

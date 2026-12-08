@@ -31,6 +31,7 @@ type Entry struct {
 	InputPrice          float64   `json:"input_price"`     // ponytail: USD per 1M tokens
 	OutputPrice         float64   `json:"output_price"`
 	CacheHitPrice       float64   `json:"cache_hit_price"`
+	EmbeddingDim        int       `json:"embedding_dim"`   // ponytail: v0.5.3 — MRL 截断目标维度, 0 = 不截断（默认 768）
 }
 
 var (
@@ -123,6 +124,7 @@ func RebuildModelMap() error {
 			InputPrice:         toFloat(m["input_price"]),
 			OutputPrice:        toFloat(m["output_price"]),
 			CacheHitPrice:      toFloat(m["cache_hit_price"]),
+			EmbeddingDim:       int(db.Int64(m["embedding_dim"])),
 		}
 		key := p.Name + "_" + entry.ModelName
 		next[key] = entry

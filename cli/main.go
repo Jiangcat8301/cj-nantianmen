@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const ClientVersion = "0.5.1"
+const ClientVersion = "0.5.3"
 const ServerBinary = "nantianmen-server.exe"
 
 var cfgDir string
@@ -427,7 +427,12 @@ func cmdModels(a []string) {
 			if toF(m["is_default"]) == 1 { def = " ★default" }
 			if toF(m["is_default_embedding"]) == 1 { def += " ★default-emb" }
 			if toF(m["is_disabled"]) == 1 { def += " disabled" }
-			fmt.Printf("%v	%s	%v%s\n", m["id"], m["model_name"], cap, def)
+			dim := ""
+			if cap == "embedding" {
+				d := int(toF(m["embedding_dim"]))
+				if d == 0 { dim = " dim=native" } else { dim = fmt.Sprintf(" dim=%d", d) }
+			}
+			fmt.Printf("%v	%s	%v%s%s\n", m["id"], m["model_name"], cap, def, dim)
 		}
 	case "rm":
 		if len(a) < 3 { fmt.Println("usage: models rm <provider-id> <model-id>"); os.Exit(1) }
@@ -451,8 +456,20 @@ func cmdModels(a []string) {
 		st, d, _ := call("PUT", "/api/admin/providers/"+a[1]+"/models/"+a[2]+"/default-embedding", nil, nil, false)
 		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d %s\n", st, d); os.Exit(1) }
 		fmt.Println("default embedding model set")
+	// ponytail: v0.5.3 — setdim 设置 MRL 截断目标维度。0 = 不截断（用上游原生维度）。
+	case "setdim":
+		if len(a) < 4 { fmt.Println("usage: models setdim <provider-id> <model-id> <dim>   (dim: 0 = native, 1..2048)"); os.Exit(1) }
+		dim, err := strconv.Atoi(a[3])
+		if err != nil || dim < 0 || dim > 2048 {
+			fmt.Fprintf(os.Stderr, "invalid dim %q: use 0 (native) or 1..2048\n", a[3])
+			os.Exit(1)
+		}
+		body := map[string]interface{}{"embedding_dim": dim}
+		st, d, _ := call("PUT", "/api/admin/providers/"+a[1]+"/models/"+a[2], body, nil, false)
+		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d %s\n", st, d); os.Exit(1) }
+		if dim == 0 { fmt.Println("embedding dim = native (no truncation)") } else { fmt.Printf("embedding dim = %d\n", dim) }
 	default:
-		fmt.Fprintf(os.Stderr, "usage: models <ls|rm|setdefault|setdefault-embedding> ...\n"); os.Exit(1)
+		fmt.Fprintf(os.Stderr, "usage: models <ls|rm|setdefault|setdefault-embedding|setdim> ...\n"); os.Exit(1)
 	}
 }
 

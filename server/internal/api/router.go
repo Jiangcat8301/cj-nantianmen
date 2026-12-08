@@ -23,7 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const ServerVersion = "0.5.1"
+const ServerVersion = "0.5.3"
 
 var localMode bool
 
@@ -206,7 +206,7 @@ func listProviders() []map[string]interface{} {
 	if len(ids) == 0 {
 		return rows
 	}
-	q := "SELECT id, provider_id, model_name, capability, is_default, is_default_embedding, is_disabled FROM models WHERE deleted_at IS NULL AND provider_id IN (?" + strings.Repeat(",?", len(ids)-1) + ") ORDER BY provider_id, id"
+	q := "SELECT id, provider_id, model_name, capability, is_default, is_default_embedding, is_disabled, embedding_dim FROM models WHERE deleted_at IS NULL AND provider_id IN (?" + strings.Repeat(",?", len(ids)-1) + ") ORDER BY provider_id, id"
 	modelRows, _ := db.Get().Query(q, ids...)
 	byID := map[int64]int{}
 	for i, p := range rows {
@@ -708,6 +708,17 @@ func RegisterProviderRoutes(r chi.Router) {
 				return
 			}
 			db.Get().Run("UPDATE models SET capability=? WHERE id=?", c, mid)
+			modelmap.RebuildModelMap()
+		}
+		// ponytail: v0.5.3 — embedding_dim: MRL 截断目标维度。0 = 不截断（用上游原生维度）。
+		// 上限 2048：pgvector 的 HNSW 索引上限是 2000 维，再高下游建不出索引。
+		if v, ok := body["embedding_dim"]; ok && v != nil {
+			dim := int(getFloat(v))
+			if dim < 0 || dim > 2048 {
+				sendError(w, 400, "embedding_dim must be 0 (no truncation) or 1..2048")
+				return
+			}
+			db.Get().Run("UPDATE models SET embedding_dim=? WHERE id=?", dim, mid)
 			modelmap.RebuildModelMap()
 		}
 		updated, _ := db.Get().Query("SELECT * FROM models WHERE id=?", mid)
