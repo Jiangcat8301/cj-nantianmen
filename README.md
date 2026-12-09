@@ -4,7 +4,7 @@
 >
 > *One Key to Summon All Models, Protocols Bent to Will*
 
-[![Status](https://img.shields.io/badge/status-v0.5.3--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.5.5--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
@@ -23,16 +23,18 @@
 
 > 一句话：**一个本地网关，让所有 Agent 用任何协议访问任何 LLM，中间的翻译和记账它全包了。**
 
-> 🚀 **[v0.5.1](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.1) 已发布** — 2026-09-01。详见 [CHANGELOG](./CHANGELOG.md)。
+> 🚀 **[v0.5.5](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.5) 已发布** — 2026-12-09。详见 [CHANGELOG](./CHANGELOG.md)。
 >
 > | 产物 | 平台 | 架构 | 大小 | SHA-256 | 下载 |
 > | --- | --- | --- | --- | --- | --- |
-> | Desktop | Windows | x64 | 83.5 MB | `c68ac557891b96f4bc99b8be4695c89bb98934cf44e1d546b4f35f87d40cb0ea` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-0.5.1-win-x64.exe) |
-> | Server (standalone) | Windows | x64 | 17.0 MB | `d2e8cb0d0fd2442480ae34b18ca001314ec5ddfcb30c1a2eb20b08f19906af57` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-server-0.5.1-win-x64.exe) |
-> | CLI | Windows | x64 | 9.3 MB | `ba3afcda0705007a5cac6681c4e9439c32224dff25c1c028756bbf17d721f534` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-cli-0.5.1-win-x64.exe) |
+> | Desktop | Windows | x64 | 79.1 MB | `b3cecfb6682cb6d48de409f8cad3d1e8076bb0368ffb74f5b9c9bdc436355309` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-win-x64.exe) |
+> | Server (standalone) | Windows | x64 | 11.7 MB | `6d5bebd15adac9d8b6823e7ccc80671ddc70cb4b76b53876decfe1a5b02733df` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-win-x64.exe) |
+> | CLI | Windows | x64 | 9.3 MB | `516d3e499efaacf5b447d5eb2dbe8d589136807dc0f622ab06a19c10f26ad223` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-win-x64.exe) |
 > | Desktop | macOS | arm64 | 117.0 MB | `f84ab4b7fd5f3424504b4bdc805bd907464c4fc7bf81823126fc938eb3b3eea2` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-0.5.1-mac-arm64.dmg) |
 > | Server (standalone) | macOS | arm64 | 16.0 MB | `63e0439f090b4ec066a497e5c4d68604b38554f350fd050222bf3d131893171d` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-server-0.5.1-mac-arm64) |
 > | CLI | macOS | arm64 | 8.5 MB | `3f2177d1d607ee857f9e960dccc8f49e2934ac0f0ff19714fa4b59447a97939a` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-cli-0.5.1-mac-arm64) |
+>
+> ℹ️ v0.5.5 的 macOS 产物尚未构建，macOS 暂用 v0.5.1；Windows 三个产物为 v0.5.5 本地实测值（SHA-256 与 `releases/` 目录内文件一致）。
 
 ---
 

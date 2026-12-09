@@ -2,7 +2,7 @@
 
 > **One Key to Summon All Models, Protocols Bent to Will**
 
-[![Status](https://img.shields.io/badge/status-v0.5.3--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.5.5--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
@@ -21,16 +21,18 @@ forwards the request to the corresponding celestial court, and translates the re
 
 > One sentence: **a local gateway that lets every Agent access any LLM using any protocol — translation and accounting, all in one box.**
 
-> 🚀 **[v0.5.1](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.1) released** — 2026-09-01. See [CHANGELOG](./CHANGELOG.md).
+> 🚀 **[v0.5.5](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.5) released** — 2026-12-09. See [CHANGELOG](./CHANGELOG.md).
 >
 > | Asset | Platform | Arch | Size | SHA-256 | Download |
 > | --- | --- | --- | --- | --- | --- |
-> | Desktop | Windows | x64 | 83.5 MB | `c68ac557891b96f4bc99b8be4695c89bb98934cf44e1d546b4f35f87d40cb0ea` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-0.5.1-win-x64.exe) |
-> | Server (standalone) | Windows | x64 | 17.0 MB | `d2e8cb0d0fd2442480ae34b18ca001314ec5ddfcb30c1a2eb20b08f19906af57` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-server-0.5.1-win-x64.exe) |
-> | CLI | Windows | x64 | 9.3 MB | `ba3afcda0705007a5cac6681c4e9439c32224dff25c1c028756bbf17d721f534` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-cli-0.5.1-win-x64.exe) |
+> | Desktop | Windows | x64 | 79.1 MB | `b3cecfb6682cb6d48de409f8cad3d1e8076bb0368ffb74f5b9c9bdc436355309` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-win-x64.exe) |
+> | Server (standalone) | Windows | x64 | 11.7 MB | `6d5bebd15adac9d8b6823e7ccc80671ddc70cb4b76b53876decfe1a5b02733df` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-win-x64.exe) |
+> | CLI | Windows | x64 | 9.3 MB | `516d3e499efaacf5b447d5eb2dbe8d589136807dc0f622ab06a19c10f26ad223` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-win-x64.exe) |
 > | Desktop | macOS | arm64 | 117.0 MB | `f84ab4b7fd5f3424504b4bdc805bd907464c4fc7bf81823126fc938eb3b3eea2` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-0.5.1-mac-arm64.dmg) |
 > | Server (standalone) | macOS | arm64 | 16.0 MB | `63e0439f090b4ec066a497e5c4d68604b38554f350fd050222bf3d131893171d` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-server-0.5.1-mac-arm64) |
 > | CLI | macOS | arm64 | 8.5 MB | `3f2177d1d607ee857f9e960dccc8f49e2934ac0f0ff19714fa4b59447a97939a` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-cli-0.5.1-mac-arm64) |
+>
+> ℹ️ macOS assets for v0.5.5 have not been built yet — macOS still points at v0.5.1. The three Windows assets are v0.5.5, measured locally (SHA-256 matches the files in `releases/`).
 
 ---
 

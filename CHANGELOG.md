@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.5.5] — 2026-12-09
+
+### Fixed — MiniMax 私有 tool_call 标记透传（openai→openai 同协议路径）
+
+MiniMax 的 openai 兼容端点在 `response_format=json_schema` 且提示里要求「调用某工具」时，会把 tool call 的**参数对象塞进 `content`**，并用私有标记包裹：
+
+```
+{json_args_1}]<]minimax[>[<tool_call>\n{json_args_2}]<]minimax[>[<tool_call>\n...最终可见文本
+```
+
+实测（南天门 `communication_log` id=203417 真实响应）三个坑：
+
+1. 上游**不发**闭标签 `</tool_call>`，而旧正则要求开闭标签成对出现 → 整段匹配失败 → 标记**原样透传**给下游；
+2. 每段 JSON 后面跟一个游离的 `]`；
+3. 可能连着多个 JSON 段，下游 `json.loads` 直接报 `Extra data`。
+
+v0.5.4 之前只在 `anthropic→openai` 路径做标记清理，`openai→openai` 同协议路径**完全漏掉** —— 而 hindsight 走的正是后者，于是 `refresh_mental_model` 报 JSON parse error。
+
+- `parseMinimaxToolCalls` 重写：按分隔符 `<]minimax[>[` 切段 → 逐段用 `json.Decoder` 解出第一个 JSON 值（容忍尾部游离 `]`）→ 第一个参数对象作为 `content`，其余段丢弃，可见文本不污染 JSON。
+- 闭标记改为**可有可无**（`</tool_call>` 与 `<tool_call>` 都兼容零宽字符变体）。
+- 新增 `CleanMiniMaxOpenAIResponse`，在 `openai→openai` 路径调用；**仅对 provider 名含 `minimax` 生效**，其它 provider 零行为变化。
+- 新增 `server/internal/llm/minimax_clean_test.go`：以真实上游 content 为 fixture，覆盖 marker 清理、invoke 包裹式解析、普通 JSON 透传、非 MiniMax provider 不被修改。
+
+**实测对照**（同一请求体直连 MiniMax vs 过网关，各 8 次）：
+
+| | 带 marker | content 可被 `json.loads` 解析 |
+|---|---|---|
+| 直连上游 | 3/8 | 3/8 |
+| 过网关（v0.5.5） | **0/8** | **8/8** |
+
+### Known Issues — 长 prompt 的上游耗时可能打满 `max_response_time`
+
+实测（hindsight + MiniMax-M3.1-Flash，production 网关日志）：
+
+- **consolidation** 请求 prompt 约 85k input tokens，上游实测耗时 **180–295 秒**（`id=203504` 188s、`id=203505` 267s、`id=203506` 278s 均成功），稍慢即打满 `max_response_time`（默认 300s）→ 上层收到 `TimeoutError`。
+- 该场景与 `max_completion_tokens` 无关 —— consolidation 侧的请求根本没有 token 上限，瓶颈是**耗时**。若用推理模型 + 超大 prompt，建议把「全局最大响应时间」调到 600–900 秒（改完立即生效，无需重启 server）。
+- v0.5.5 只修了标记透传与 reflect 的 token 预算，**未**改变上游耗时行为。
+
+### Changed — 三端版本号统一升到 0.5.5
+
+- `cli/main.go`（`ClientVersion`）、`server/internal/api/router.go`（`ServerVersion`）、`desktop/package.json`（`version`）。
+
+## [v0.5.4] — 2026-12-08
+
+### Added — 全局最大响应时间（可配上限，等于「等待 LLM 返回结果的最大等待时间」）
+
+v0.5.3 之前，chat completions 的上游超时是**写死的 120 秒常量**（`server/internal/llm/proxy.go`）。大 prompt + reasoning 模型的长尾请求（实测 MiniMax-M3.1-Flash 直连需 144s）会被网关**自己先拔线**，下游拿到 `502 Post "https://api.minimaxi.com/v1/chat/completions": context deadline exceeded (Client.Timeout exceeded while awaiting headers)` —— 看着像上游挂了，其实只是网关超时太短。
+
+- 新增 conf 字段 `max_response_time`（秒，**默认 300**），存 `~/.cj-nantianmen/nantianmen-conf.json`。
+- `chat completions` 的 `http.Client.Timeout` 改为每次请求读 conf → **改完立即生效，不需要重启 server**。
+- 旧 conf 文件没有该字段（值为 0）→ 自动回落默认 300，兼容老配置。
+- 合法范围 **10–3600 秒**，越界返回 400。
+- **embedding 路径保持 60 秒固定**：embedding 是快速调用，上游挂死时长超时只会拖慢失败反馈。
+- **CLI**：`nantianmen settings` 输出全部设置（含 `max_response_time`）；`nantianmen settings max-response-time` 查询；`nantianmen settings max-response-time <秒>` 设置。
+- **Desktop**：「系统设置」新增「全局最大响应时间」输入框（说明：等待LLM返回结果的最大等待时间，范围 10-3600，默认 300），中/英/日三语文案同步。
+- 新增 `server/internal/conf/conf_test.go` 覆盖回落逻辑（空 conf → 300；显式值 → 原样）。
+
+### Changed — 三端版本号统一升到 0.5.4
+
+- 三处版本源全部 bump：`cli/main.go`（`ClientVersion`）、`server/internal/api/router.go`（`ServerVersion`）、`desktop/package.json`（`version`）。
+- README / README-en 状态徽章 → `v0.5.4`。
+
 ## [v0.5.3] — 2026-12-07
 
 ### Added — Embedding 维度裁剪（MRL 中间层）

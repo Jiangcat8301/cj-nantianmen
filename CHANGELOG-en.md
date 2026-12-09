@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v0.5.5] — 2026-12-09
+
+### Fixed — MiniMax private tool_call markers leaking through the openai→openai path
+
+When MiniMax's OpenAI-compatible endpoint is called with `response_format=json_schema` and a prompt that asks for a tool call, it puts the **tool-call argument object inside `content`**, wrapped in private markers:
+
+```
+{json_args_1}]<]minimax[>[<tool_call>\n{json_args_2}]<]minimax[>[<tool_call>\n...final visible text
+```
+
+Three real-world quirks (verified against the actual upstream response recorded in the gateway's `communication_log`, id=203417):
+
+1. The upstream **does not send** the closing tag `</tool_call>`, while the old regex required open+close together → the match failed → markers were **forwarded verbatim** downstream;
+2. Each JSON chunk is followed by a stray `]`;
+3. Several JSON chunks may be concatenated, so downstream `json.loads` fails with `Extra data`.
+
+Before v0.5.5 the marker cleanup only ran on the `anthropic→openai` path; the `openai→openai` path — the one hindsight actually uses — was **not covered at all**, which is why `refresh_mental_model` reported a JSON parse error.
+
+- `parseMinimaxToolCalls` rewritten: split on the `<]minimax[>[` separator → decode the first JSON value of each chunk with `json.Decoder` (tolerating the trailing stray `]`) → the first argument object becomes `content`, other chunks are dropped, visible text never pollutes the JSON.
+- The closing tag is now **optional**; both `</tool_call>` and `<tool_call>` accept the zero-width-space variant.
+- New `CleanMiniMaxOpenAIResponse`, called on the `openai→openai` path; **only active for providers whose name contains `minimax`** — zero behaviour change for everyone else.
+- New `server/internal/llm/minimax_clean_test.go`: uses the real upstream content as fixture and covers marker cleanup, invoke-wrapped parsing, plain-JSON passthrough, and "non-MiniMax provider is left untouched".
+
+**Measured comparison** (same request body, direct to MiniMax vs through the gateway, 8 runs each):
+
+| | carries markers | `content` parseable by `json.loads` |
+|---|---|---|
+| direct to upstream | 3/8 | 3/8 |
+| through gateway (v0.5.5) | **0/8** | **8/8** |
+
+### Known Issues — upstream latency on very large prompts can exhaust `max_response_time`
+
+Measured in production (hindsight + MiniMax-M3.1-Flash, gateway logs):
+
+- A **consolidation** request carries roughly 85k input tokens and takes **180–295 seconds** upstream (`id=203504` 188s, `id=203505` 267s, `id=203506` 278s all succeeded). A slightly slower run exhausts `max_response_time` (300s by default) and the caller gets a `TimeoutError`.
+- This is unrelated to `max_completion_tokens` — the consolidation call carries no token cap at all; the bottleneck is **latency**. With a reasoning model and a very large prompt, raise "global max response time" to 600–900 seconds (takes effect immediately, no server restart needed).
+- v0.5.5 fixes the marker leak and the reflect token budget, but does **not** change upstream latency.
+
+### Changed — version bumped to 0.5.5 across all three surfaces
+
+- `cli/main.go` (`ClientVersion`), `server/internal/api/router.go` (`ServerVersion`), `desktop/package.json` (`version`).
+
+## [v0.5.4] — 2026-12-08
+
+### Added — Global Max Response Time (configurable upper bound = "maximum wait time for the LLM to return a result")
+
+Before v0.5.4 the upstream timeout for chat completions was a **hardcoded 120s constant** (`server/internal/llm/proxy.go`). Long-tail requests with a big prompt and a reasoning model (measured: MiniMax-M3.1-Flash needs 144s direct) were cut off by the gateway itself, and downstream clients saw `502 Post "https://api.minimaxi.com/v1/chat/completions": context deadline exceeded (Client.Timeout exceeded while awaiting headers)` — which looks like the upstream is down, when it was only the gateway timeout being too short.
+
+- New conf field `max_response_time` (seconds, **default 300**), stored in `~/.cj-nantianmen/nantianmen-conf.json`.
+- The chat completions `http.Client.Timeout` now reads conf per request → **takes effect immediately, no server restart**.
+- Legacy conf files have no such field (value 0) → falls back to the default 300, so old configs keep working.
+- Accepted range **10–3600 seconds**; out of range returns 400.
+- **The embedding path stays at a fixed 60s**: embedding is a fast call, and a long timeout there would only delay failure feedback.
+- **CLI**: `nantianmen settings` prints all settings (including `max_response_time`); `nantianmen settings max-response-time` queries it; `nantianmen settings max-response-time <seconds>` sets it.
+- **Desktop**: new "Global Max Response Time" input in Settings (description: maximum wait time for the LLM to return a result, range 10-3600, default 300), with zh/en/ja copy.
+- New `server/internal/conf/conf_test.go` covering the fallback (empty conf → 300; explicit value → kept as-is).
+
+### Changed — Version bumped to 0.5.4 across all three components
+
+- All three version sources bumped: `cli/main.go` (`ClientVersion`), `server/internal/api/router.go` (`ServerVersion`), `desktop/package.json` (`version`).
+- README / README-en status badge → `v0.5.4`.
+
 ## [v0.5.3] — 2026-12-07
 
 ### Added — Embedding dimension truncation (MRL middle layer)
