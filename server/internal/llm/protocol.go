@@ -100,22 +100,164 @@ func blockToToolCall(block map[string]interface{}) map[string]interface{} {
 	return map[string]interface{}{"id":block["id"],"type":"function","function":map[string]string{"name":name,"arguments":string(input)}}
 }
 
-var toolCallRe = regexp.MustCompile(`<tool_call>(.*?)</tool_call>`)
-var invokeRe   = regexp.MustCompile(`<invoke\s+name="([^"]+)">(.*?)</invoke>`)
-var paramRe    = regexp.MustCompile(`<(query|parameter)(?:\s+name="([^"]*)")?>(.*?)</(?:query|parameter)>`)
+// ponytail: v0.5.5 — MiniMax tool_call 标记有三种变体（逐字节核对过上游实际发的字节）：
+//   ① "<]minimax[>["            分隔符（后面紧跟下一个 JSON 段）
+//   ② "<tool_call>"            开标记（部分变体在 < 后带零宽字符 U+200B）
+//   ③ "</tool_call>"           闭标记 —— 上游 openai 兼容端点【不发】这个！
+// 旧 regex 要求 ②③ 成对出现，所以上游只发 ② 时整段匹配失败 → 标记原样透传给下游，
+// 下游 json.loads 直接炸（"Extra data"）。这里改成按 ① 切段 + 每段独立解析，闭标记可有可无。
+const (
+	minimaxSep       = "<]minimax[>["
+	minimaxToolOpen  = "<\u200b?tool_call>"
+	minimaxToolClose = "</\u200b?tool_call>"
+)
 
+var minimaxSepRe       = regexp.MustCompile(`<\]minimax\[>\[`)
+var minimaxToolOpenRe  = regexp.MustCompile(minimaxToolOpen)
+var minimaxToolCloseRe = regexp.MustCompile(minimaxToolClose)
+
+var invokeRe = regexp.MustCompile(`<invoke\s+name="([^"]+)">(.*?)</invoke>`)
+var paramRe  = regexp.MustCompile(`<(query|parameter)(?:\s+name="([^"]*)")?>(.*?)</(?:query|parameter)>`)
+
+// parseMinimaxToolCalls 把 MiniMax 塞在 text content 里的 tool_call 标记还原掉，
+// 返回清理后的可见文本 + 标准 OpenAI tool_calls 数组。
+//
+// 上游实际格式（response_format=json_schema + 提示里要求"调用某工具"时，实测自
+// 南天门 communication_log id=203417 的真实响应）：
+//
+//	{json_args_1}]<]minimax[>[<tool_call>\n{json_args_2}]<]minimax[>[<tool_call>\n...{json_args_N}]<]minimax[>[<tool_call>\n# 最终可见文本
+//
+// 三个坑：
+//  ① 上游【不发】闭标签 </tool_call>（旧 regex 要求成对出现 → 整段匹配失败）
+//  ② 每段 JSON 后面跟一个游离的 ']'（不是合法 JSON 的结尾）
+//  ③ 可能连着多个 JSON 段（模型多轮规划），下游 json.loads 会报 "Extra data"
+//
+// 处理：按分隔符切段 → 每段用 json.Decoder 解出第一个 JSON 值（容忍尾部 ']'）
+// → 第一个 JSON 对象作为 content（下游要的就是单个参数对象），
+// 其余 JSON 段丢弃，可见文本并入 content 之外不污染 JSON。
 func parseMinimaxToolCalls(text string) (string, []map[string]interface{}) {
-	cleaned := strings.ReplaceAll(text, "<]minimax[>[", "")
-	if m := toolCallRe.FindStringSubmatch(cleaned); m != nil {
-		var tcs []map[string]interface{}; callID := 0
-		for _, inv := range invokeRe.FindAllStringSubmatch(m[1], -1) {
-			name := inv[1]; body := inv[2]; args := map[string]string{}
-			for _, pm := range paramRe.FindAllStringSubmatch(body, -1) {
-				key := "query"; if pm[1] == "parameter" && pm[2] != "" { key = pm[2] }
-				args[key] = strings.TrimSpace(pm[3]) }
-			callID++; tcs = append(tcs, map[string]interface{}{"id":fmt.Sprintf("minimax_%d",callID),"type":"function","function":map[string]string{"name":name,"arguments":jsonStr(args)}}) }
-		c := toolCallRe.ReplaceAllString(cleaned, ""); c = strings.TrimSpace(c); return c, tcs }
-	return cleaned, nil
+	if !strings.Contains(text, minimaxSep) && !minimaxToolOpenRe.MatchString(text) {
+		return text, nil
+	}
+	var tcs []map[string]interface{}
+	var visible []string
+	firstJSON := ""
+	callID := 0
+	for _, seg := range minimaxSepRe.Split(text, -1) {
+		seg = strings.TrimSpace(seg)
+		if seg == "" {
+			continue
+		}
+		// 剥掉开/闭标记（闭标记上游常不发）
+		seg = minimaxToolCloseRe.ReplaceAllString(seg, "")
+		seg = minimaxToolOpenRe.ReplaceAllString(seg, "")
+		seg = strings.TrimSpace(seg)
+		if seg == "" {
+			continue
+		}
+		// ②包裹式：<tool_call><invoke name="x"><query>..</query></invoke></tool_call>
+		if got := minimaxInvokeToToolCalls(seg, &callID); len(got) > 0 {
+			tcs = append(tcs, got...)
+			continue
+		}
+		// 裸 JSON 段：用 Decoder 解第一个 JSON 值（容忍尾部游离的 ']'）
+		if obj, ok := decodeFirstJSONObject(seg); ok {
+			if firstJSON == "" {
+				firstJSON = obj
+			}
+			continue
+		}
+		visible = append(visible, seg)
+	}
+	if firstJSON != "" {
+		// 下游（hindsight 等）要 json.loads(content) 成功 → content 必须是单个 JSON 对象。
+		return firstJSON, tcs
+	}
+	cleaned := strings.TrimSpace(strings.Join(visible, "\n"))
+	return cleaned, tcs
+}
+
+// decodeFirstJSONObject 从一段文本里解出第一个 JSON 对象（容忍尾部多余字符如 ']'）。
+func decodeFirstJSONObject(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "{") {
+		return "", false
+	}
+	dec := json.NewDecoder(strings.NewReader(s))
+	var v interface{}
+	if err := dec.Decode(&v); err != nil {
+		return "", false
+	}
+	m, ok := v.(map[string]interface{})
+	if !ok {
+		return "", false
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return "", false
+	}
+	return string(b), true
+}
+
+// minimaxInvokeToToolCalls 解析 <invoke name="x"><query>..</query></invoke> 结构。
+func minimaxInvokeToToolCalls(inner string, callID *int) []map[string]interface{} {
+	var tcs []map[string]interface{}
+	for _, inv := range invokeRe.FindAllStringSubmatch(inner, -1) {
+		name := inv[1]
+		body := inv[2]
+		args := map[string]string{}
+		for _, pm := range paramRe.FindAllStringSubmatch(body, -1) {
+			key := "query"
+			if pm[1] == "parameter" && pm[2] != "" {
+				key = pm[2]
+			}
+			args[key] = strings.TrimSpace(pm[3])
+		}
+		*callID++
+		tcs = append(tcs, map[string]interface{}{"id": fmt.Sprintf("minimax_%d", *callID), "type": "function", "function": map[string]string{"name": name, "arguments": jsonStr(args)}})
+	}
+	return tcs
+}
+
+func looksLikeJSONObject(s string) bool {
+	s = strings.TrimSpace(s)
+	return strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}") && json.Valid([]byte(s))
+}
+
+// CleanMiniMaxOpenAIResponse 清理 MiniMax openai 兼容端点响应里塞在 content 中的
+// 私有 tool_call 标记，并把参数对象还原到标准 tool_calls 字段。
+// ponytail: v0.5.5 — 非 MiniMax provider 原样返回（零行为变化）。
+func CleanMiniMaxOpenAIResponse(data map[string]interface{}, providerName string) map[string]interface{} {
+	if !strings.Contains(strings.ToLower(providerName), "minimax") {
+		return data
+	}
+	choices, _ := data["choices"].([]interface{})
+	for _, ch := range choices {
+		choice, _ := ch.(map[string]interface{})
+		if choice == nil {
+			continue
+		}
+		msg, _ := choice["message"].(map[string]interface{})
+		if msg == nil {
+			continue
+		}
+		content, _ := msg["content"].(string)
+		if content == "" {
+			continue
+		}
+		cleaned, tcs := parseMinimaxToolCalls(content)
+		if cleaned == content && len(tcs) == 0 {
+			continue
+		}
+		msg["content"] = cleaned
+		if len(tcs) > 0 {
+			msg["tool_calls"] = tcs
+			if choice["finish_reason"] == "stop" {
+				choice["finish_reason"] = "tool_calls"
+			}
+		}
+	}
+	return data
 }
 
 func jsonStr(v interface{}) string { b,_ := json.Marshal(v); return string(b) }

@@ -64,4 +64,8 @@ export default {
   // ponytail: outbound proxy settings (server reads conf.proxy at request time)
   getProxy: () => api.get('/proxy'),
   setProxy: (body) => api.put('/proxy', body),
+
+  // ponytail: v0.5.4 — 全局最大响应时间(秒)：等待 LLM 返回结果的最大等待时间
+  getMaxResponseTime: () => api.get('/max-response-time'),
+  setMaxResponseTime: (seconds) => api.put('/max-response-time', { max_response_time: seconds }),
 }

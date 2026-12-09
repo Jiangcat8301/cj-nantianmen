@@ -32,6 +32,22 @@
       </p>
     </div>
 
+    <!-- 全局最大响应时间 -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-5 mb-6">
+      <label class="block text-sm font-semibold text-gray-300 mb-3">{{ t('set_max_response_time') }}</label>
+      <div class="flex items-center gap-3">
+        <input v-model="maxResponseTime" type="number" min="10" max="3600"
+          class="w-32 px-3 py-2 bg-gray-900 rounded border border-gray-700 text-sm font-mono text-emerald-400 focus:border-emerald-500 focus:outline-none" />
+        <span class="text-xs text-gray-500">{{ t('set_max_response_time_desc') }}</span>
+      </div>
+      <div class="flex justify-end mt-4">
+        <button @click="saveMaxResponseTime" :disabled="maxRespSaving"
+          class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 rounded text-sm font-medium whitespace-nowrap">
+          {{ maxRespSaving ? t('set_saving') : t('set_save') }}
+        </button>
+      </div>
+    </div>
+
     <button @click="save" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm font-medium">{{ t('set_save') }}</button>
 
     <hr class="border-gray-700 my-8" />
@@ -105,6 +121,9 @@ const dbSaving = ref(false)
 const proxyMode = ref('system')
 const proxyUrl = ref('')
 const proxySaving = ref(false)
+// ponytail: v0.5.4 — 全局最大响应时间(秒)
+const maxResponseTime = ref(300)
+const maxRespSaving = ref(false)
 const proxyOptions = [
   { value: 'system', labelKey: 'set_proxy_system', descKey: 'set_proxy_system_desc' },
   { value: 'direct', labelKey: 'set_proxy_direct', descKey: 'set_proxy_direct_desc' },
@@ -177,6 +196,24 @@ const saveProxy = async () => {
   }
 }
 
+const saveMaxResponseTime = async () => {
+  const sec = Number(maxResponseTime.value)
+  if (!Number.isFinite(sec) || sec < 10 || sec > 3600) {
+    if (modalRef?.value) await modalRef.value.show({ mode: 'alert', title: 'Error', message: t('set_max_response_time_desc') + ' (10-3600)' })
+    return
+  }
+  maxRespSaving.value = true
+  try {
+    await api.setMaxResponseTime(sec)
+    maxResponseTime.value = sec
+    if (modalRef?.value) await modalRef.value.show({ mode: 'alert', title: '✓', message: t('set_save') + ' ✓' })
+  } catch (e) {
+    if (modalRef?.value) await modalRef.value.show({ mode: 'alert', title: 'Error', message: '保存失败: ' + (e.response?.data?.error || e.message) })
+  } finally {
+    maxRespSaving.value = false
+  }
+}
+
 onMounted(async () => {
   try {
     const { data } = await api.getServerStatus()
@@ -194,6 +231,11 @@ onMounted(async () => {
     const { data } = await api.getProxy()
     proxyMode.value = data.mode || 'system'
     proxyUrl.value = data.url || ''
+  } catch {}
+  // ponytail: v0.5.4 — load current global max response time
+  try {
+    const { data } = await api.getMaxResponseTime()
+    maxResponseTime.value = data.max_response_time || 300
   } catch {}
 })
 </script>

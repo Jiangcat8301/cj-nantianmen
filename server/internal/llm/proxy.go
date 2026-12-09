@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"nantianmen/internal/commlog"
+	"nantianmen/internal/conf"
 	"nantianmen/internal/db"
 	"nantianmen/internal/modelmap"
 	"nantianmen/internal/stats"
@@ -151,7 +152,8 @@ func ProxyRequest(body map[string]interface{}, inboundProtocol string, apiKeyID 
 	for k, v := range entry.Headers {
 		req.Header.Set(k, v)
 	}
-	client := &http.Client{Timeout: 120 * time.Second}
+	// ponytail: v0.5.4 — 超时可配(全局最大响应时间,默认 300s)。每次请求读 conf，改完立即生效。
+	client := &http.Client{Timeout: time.Duration(conf.GetMaxResponseTime()) * time.Second}
 	resp, err := client.Do(req)
 	durationMs := time.Since(t0).Milliseconds()
 	if err != nil {
@@ -195,6 +197,12 @@ func ProxyRequest(body map[string]interface{}, inboundProtocol string, apiKeyID 
 		out = AnthropicRespToOpenAI(data, p.Name)
 	} else if inboundProtocol == "anthropic" && p.Protocol == "openai" {
 		out = OpenaiRespToAnthropic(data)
+	} else if inboundProtocol == "openai" && p.Protocol == "openai" {
+		// ponytail: v0.5.5 — 同协议路径也要清理 MiniMax 私有标记。
+		// MiniMax 的 openai 兼容端点把 tool_call 参数对象塞在 content 里（不是标准
+		// tool_calls 字段），下游 hindsight 等期望 content 是单个 JSON → 不清理就
+		// json.loads 报 "Extra data"。以前只在 anthropic→openai 路径清理，漏了这条。
+		out = CleanMiniMaxOpenAIResponse(data, p.Name)
 	}
 	outBytes, _ := json.Marshal(out)
 	cost := computeCost(entry, captured.InputTokens, captured.OutputTokens, captured.CachedTokens)
@@ -445,6 +453,8 @@ func ProxyEmbeddingRequest(body map[string]interface{}, apiKeyID int64, w http.R
 		req.Header.Set(k, v)
 	}
 
+	// ponytail: v0.5.4 — embedding 保持 60s 固定：embedding 是快速调用，
+	// 上游挂死时用长超时只会拖慢失败反馈。全局最大响应时间只作用于 chat completions。
 	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)
 	durationMs := time.Since(t0).Milliseconds()

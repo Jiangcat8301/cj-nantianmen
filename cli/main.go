@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const ClientVersion = "0.5.3"
+const ClientVersion = "0.5.5"
 const ServerBinary = "nantianmen-server.exe"
 
 var cfgDir string
@@ -318,9 +318,7 @@ func main() {
 		}
 
 	case "settings":
-		st, d, _ := call("GET", "/api/admin/settings", nil, nil, false)
-		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d\n", st); os.Exit(1) }
-		fmt.Println(string(d))
+		cmdSettings(rest)
 
 	case "server":
 		cmdServer(rest, args)
@@ -342,6 +340,32 @@ func main() {
 		default:
 			fmt.Fprintf(os.Stderr, "unknown command: %s\n", sub); os.Exit(1)
 		}
+	}
+}
+
+func cmdSettings(a []string) {
+	sub := ""
+	if len(a) > 0 { sub = a[0] }
+	switch sub {
+	case "", "show":
+		st, d, _ := call("GET", "/api/admin/settings", nil, nil, false)
+		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d\n", st); os.Exit(1) }
+		fmt.Println(string(d))
+	case "max-response-time":
+		// ponytail: v0.5.4 — 全局最大响应时间(秒)。不带参数=查询，带参数=设置。
+		if len(a) < 2 {
+			st, d, _ := call("GET", "/api/admin/max-response-time", nil, nil, false)
+			if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d\n", st); os.Exit(1) }
+			fmt.Println(string(d))
+			return
+		}
+		sec, err := strconv.Atoi(a[1])
+		if err != nil { fmt.Fprintln(os.Stderr, "usage: settings max-response-time <seconds 10-3600>"); os.Exit(1) }
+		st, d, _ := call("PUT", "/api/admin/max-response-time", map[string]interface{}{"max_response_time": sec}, nil, false)
+		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d %s\n", st, d); os.Exit(1) }
+		fmt.Printf("max_response_time = %d seconds\n", sec)
+	default:
+		fmt.Fprintf(os.Stderr, "unknown settings command: %s\n", sub); os.Exit(1)
 	}
 }
 

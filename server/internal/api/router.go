@@ -23,7 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const ServerVersion = "0.5.3"
+const ServerVersion = "0.5.5"
 
 var localMode bool
 
@@ -440,7 +440,7 @@ func RegisterAdminRoutes(r chi.Router) {
 	})
 	r.Get("/api/admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		c := conf.GetConf()
-		sendJSON(w, 200, map[string]interface{}{"host": c.ServerHost, "port": c.ServerPort, "database": c.Database, "proxy": c.Proxy, "proxy_url": c.ProxyURL})
+		sendJSON(w, 200, map[string]interface{}{"host": c.ServerHost, "port": c.ServerPort, "database": c.Database, "proxy": c.Proxy, "proxy_url": c.ProxyURL, "max_response_time": conf.GetMaxResponseTime()})
 	})
 	r.Put("/api/admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		c := conf.GetConf()
@@ -459,6 +459,21 @@ func RegisterAdminRoutes(r chi.Router) {
 	r.Get("/api/admin/proxy", func(w http.ResponseWriter, r *http.Request) {
 		c := conf.GetConf()
 		sendJSON(w, 200, map[string]interface{}{"mode": c.Proxy, "url": c.ProxyURL})
+	})
+	// ponytail: v0.5.4 — 全局最大响应时间(秒)。chat completions 等待 LLM 返回结果的上限。
+	r.Get("/api/admin/max-response-time", func(w http.ResponseWriter, r *http.Request) {
+		sendJSON(w, 200, map[string]interface{}{"max_response_time": conf.GetMaxResponseTime()})
+	})
+	r.Put("/api/admin/max-response-time", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&body)
+		sec := int(getFloat(body["max_response_time"]))
+		if sec < 10 || sec > 3600 {
+			sendError(w, 400, "max_response_time must be 10..3600 seconds")
+			return
+		}
+		conf.UpdateConf(map[string]interface{}{"max_response_time": sec})
+		sendJSON(w, 200, map[string]interface{}{"ok": true, "max_response_time": sec})
 	})
 	r.Put("/api/admin/proxy", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]interface{}
