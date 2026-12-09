@@ -28,11 +28,11 @@ forwards the request to the corresponding celestial court, and translates the re
 > | Desktop | Windows | x64 | 79.1 MB | `b3cecfb6682cb6d48de409f8cad3d1e8076bb0368ffb74f5b9c9bdc436355309` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-win-x64.exe) |
 > | Server (standalone) | Windows | x64 | 11.7 MB | `6d5bebd15adac9d8b6823e7ccc80671ddc70cb4b76b53876decfe1a5b02733df` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-win-x64.exe) |
 > | CLI | Windows | x64 | 9.3 MB | `516d3e499efaacf5b447d5eb2dbe8d589136807dc0f622ab06a19c10f26ad223` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-win-x64.exe) |
-> | Desktop | macOS | arm64 | 117.0 MB | `f84ab4b7fd5f3424504b4bdc805bd907464c4fc7bf81823126fc938eb3b3eea2` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-0.5.1-mac-arm64.dmg) |
-> | Server (standalone) | macOS | arm64 | 16.0 MB | `63e0439f090b4ec066a497e5c4d68604b38554f350fd050222bf3d131893171d` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-server-0.5.1-mac-arm64) |
-> | CLI | macOS | arm64 | 8.5 MB | `3f2177d1d607ee857f9e960dccc8f49e2934ac0f0ff19714fa4b59447a97939a` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.1/nantianmen-cli-0.5.1-mac-arm64) |
+> | Desktop | macOS | arm64 | 117.0 MB | `3d210e01e0e3b1690e2a58f6d49f4a61166b5b3c95bb33928074647f0a3f04ce` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-mac-arm64.dmg) |
+> | Server (standalone) | macOS | arm64 | 16.0 MB | `de24cf6c645f92cdad777750e0aa74f5ea0e00788e612b4a352051addea945e0` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-mac-arm64) |
+> | CLI | macOS | arm64 | 8.5 MB | `b0b76dc46aac838e914f79b3c83968bb1df05a648a7c1b5379e90c51e932362e` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-mac-arm64) |
 >
-> ℹ️ macOS assets for v0.5.5 have not been built yet — macOS still points at v0.5.1. The three Windows assets are v0.5.5, measured locally (SHA-256 matches the files in `releases/`).
+> ℹ️ The three Windows assets are the locally built ones (SHA-256 matches the files in `releases/`); the three macOS assets were built by GitHub Actions on tag `v0.5.5` (arm64 only).
 
 ---
 
