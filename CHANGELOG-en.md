@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v0.5.6] — 2026-12-19
+
+### Fixed — Blank desktop UI on an empty database (null slice → Vue render crash)
+
+On a fresh install / empty database, the desktop **Models Management page renders a completely blank
+content area** (the "Add Provider" button is missing too), and on the Users page clicking
+"Generate API Key" **blanks the whole page without opening the modal**. It looked like a z-index
+stacking problem, but it was a render crash.
+
+**Root cause**: in Go, `json.Marshal(nil slice)` emits `null`, not `[]`. With an empty database
+`GET /api/admin/providers`, `/api/admin/api-keys` and `/api/admin/api-keys/available-models` all
+returned `null`, and the frontend treated them as arrays:
+
+- `Providers.vue`: `providers.length === 0` → `TypeError: Cannot read properties of null`
+- `ApiKeys.vue`: `keyList.map(...)`, then `availableModels.length` again after clicking the button
+
+The Vue render function throws → the whole view is replaced by an empty comment node → the page
+looks blank. **It only reproduces on an empty/newly installed machine**; a populated local DB is fine.
+
+**Fix**:
+
+- server (root cause): every list endpoint now returns `[]`
+  - `server/internal/db/sqlite.go` — `Query()` returns `[]Row{}` instead of nil (covers all DB-backed endpoints)
+  - `server/internal/api/router.go` — 3 × `var out []map[string]interface{}` → `out := []map[string]interface{}{}`
+  - `server/internal/commlog/commlog.go` — same for `mapRows`
+- desktop (belt and braces): `data || []` (`Providers.vue` / `ApiKeys.vue` ×2 / `Dashboard.vue`)
+- new regression test `server/internal/api/router_test.go`: boots the router on an empty DB and asserts
+  the three endpoints return `[]`, not `null`
+
+**Verified** (same production bundle, only the server swapped):
+
+| server | browser console | content area |
+|---|---|---|
+| before (returns `null`) | `TypeError: Cannot read properties of null (reading 'length')` | blank |
+| after (returns `[]`) | no errors | renders correctly, modal opens with both input fields |
+
 ## [v0.5.5] — 2026-12-09
 
 ### Fixed — MiniMax private tool_call markers leaking through the openai→openai path

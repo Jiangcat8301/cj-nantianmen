@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.5.6] — 2026-12-19
+
+### Fixed — 空库时桌面端界面整块空白（null slice → Vue 渲染崩溃）
+
+全新安装 / 空库的机器上打开南天门桌面端，**模型管理页内容区整个空白**（连「新增大模型供应商」按钮都没有），
+用户管理页点「生成 API Key」后**整页变空白、弹窗不出现**。用户初判为「z-index 层级问题」，实为渲染崩溃。
+
+**根因**：Go 里 `json.Marshal(nil slice)` 输出 `null` 而不是 `[]`。空库时
+`GET /api/admin/providers`、`/api/admin/api-keys`、`/api/admin/api-keys/available-models`
+都返回 `null`，前端无条件当数组用：
+
+- `Providers.vue`：`providers.length === 0` → `TypeError: Cannot read properties of null`
+- `ApiKeys.vue`：`keyList.map(...)`；点「生成 API Key」后 `availableModels.length` 再炸一次
+
+Vue 渲染函数抛错 → 整个 view 被替换成空注释节点 → 表现为「界面整个是空的」。
+**本机库里有数据所以不炸，只有空库 / 新装机器才复现。**
+
+**修复**：
+
+- server 端根治：所有 list 端点返回 `[]`
+  - `server/internal/db/sqlite.go` — `Query()` 返回 `[]Row{}` 而非 nil（一次覆盖所有走 DB 的端点）
+  - `server/internal/api/router.go` — 3 处 `var out []map[string]interface{}` → `out := []map[string]interface{}{}`
+  - `server/internal/commlog/commlog.go` — `mapRows` 同理
+- desktop 端兜底：`data || []`（`Providers.vue` / `ApiKeys.vue` ×2 / `Dashboard.vue`）
+- 新增回归测试 `server/internal/api/router_test.go`：空库起 router，断言三个端点 body 是 `[]` 而非 `null`
+
+**实测**（同一份生产 bundle，只切换 server 版本）：
+
+| server | 前端 console | 内容区 |
+|---|---|---|
+| 修复前（返 `null`） | `TypeError: Cannot read properties of null (reading 'length')` | 空白 |
+| 修复后（返 `[]`） | 无错误 | 正常渲染，弹窗出现、输入框齐全 |
+
 ## [v0.5.5] — 2026-12-09
 
 ### Fixed — MiniMax 私有 tool_call 标记透传（openai→openai 同协议路径）
