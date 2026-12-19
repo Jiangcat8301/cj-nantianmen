@@ -31,19 +31,25 @@ jobs:
       # Use a fixed sentinel (UNLIKELY_EOF_DELIMITER) for the heredoc — markdown bodies can
       # contain the literal string "EOF" (e.g. in code fences) which breaks naive <<EOF heredocs.
       # Writing to /tmp/notes.md first, then `cat >> $GITHUB_OUTPUT`, avoids delimiter collisions entirely.
+      # ponytail: v0.6.1 — line-based extraction. The old regex used a Python/Perl
+      # end-of-string anchor (\Z) which JavaScript treats as a literal "Z" — the v0.6.0
+      # release body was cut off at "A-Z" (1714 of 4474 chars). Line scan has no such trap.
       - name: Extract release notes from CHANGELOG.md
         id: notes
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          node -e "
-            const fs=require('fs');
+          node -e '
+            const fs=require("fs");
             const t=process.argv[1];
-            const md=fs.readFileSync('CHANGELOG.md','utf8');
-            const esc=t.replace(/\\./g,'\\\\.');
-            const re=new RegExp('##\\\\s*\\\\[v?'+esc+'\\\\][^\\n]*\\\\n([\\\\s\\\\S]*?)(?=\\\\n##\\\\s|\\\\Z)');
-            const m=md.match(re);
-            process.stdout.write(m?m[1].trim():'Release '+t);
-          " "$TAG" > /tmp/notes.md
+            const lines=fs.readFileSync("CHANGELOG.md","utf8").split("\n");
+            let start=-1,end=lines.length;
+            const head=new RegExp("^##\\s*\\[v?"+t.replace(/\./g,"\\.")+"\\]");
+            for(let i=0;i<lines.length;i++){
+              if(start<0){ if(head.test(lines[i])) start=i+1; }
+              else if(/^##\s/.test(lines[i])){ end=i; break; }
+            }
+            process.stdout.write(start<0?("Release "+t):lines.slice(start,end).join("\n").trim());
+          ' "$TAG" > /tmp/notes.md
           echo "Notes length: $(wc -c </tmp/notes.md) bytes"
           # ponytail: append to GITHUB_OUTPUT as `name=value` (single line via key=value file).
           # Avoids the heredoc-delimiter collision that bit us in the first attempt.
