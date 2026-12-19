@@ -30,11 +30,11 @@
 > | Desktop | Windows | x64 | 114.1 MB | `7ec35633083c84fd35f53290e7150cc22078cd5eceed52efd6ac8b5175af10c5` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-0.6.0-win-x64.exe) |
 > | Server (standalone) | Windows | x64 | 11.8 MB | `ad70b75bd8fea5536dfa36ab39775e6d9169b8e7f8cfbbf9fc111b06e98a344b` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-server-v0.6.0-win-x64.exe) |
 > | CLI | Windows | x64 | 9.4 MB | `03da891ec160a9f78893ef2325c802b9815ca0e3ae896995ff4ee7fc6a86f08d` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-cli-v0.6.0-win-x64.exe) |
-> | Desktop | macOS | arm64 | 117.0 MB | `3d210e01e0e3b1690e2a58f6d49f4a61166b5b3c95bb33928074647f0a3f04ce` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-mac-arm64.dmg) |
-> | Server (standalone) | macOS | arm64 | 16.0 MB | `de24cf6c645f92cdad777750e0aa74f5ea0e00788e612b4a352051addea945e0` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-mac-arm64) |
-> | CLI | macOS | arm64 | 8.5 MB | `b0b76dc46aac838e914f79b3c83968bb1df05a648a7c1b5379e90c51e932362e` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-mac-arm64) |
+> | Desktop | macOS | arm64 | 141.3 MB | `aa4d0945e05b58440bfb8e5011853c2669368290163bf25e36e1076e9f9e71e4` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-0.6.0-mac-arm64.dmg) |
+> | Server (standalone) | macOS | arm64 | 16.1 MB | `2280ec8c01198908b29aa3563f9b3c81a253980cba41a98f0e7dee2d3558a92b` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-server-v0.6.0-mac-arm64) |
+> | CLI | macOS | arm64 | 8.6 MB | `860ac5fd9ec09cc7dd1052492322e62dd096640701abb9a7ea6cc9d70a594a1c` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-cli-v0.6.0-mac-arm64) |
 >
-> ℹ️ v0.6.0 的 macOS 产物尚未构建（等 tag 后由 GitHub Actions 出），macOS 暂用 v0.5.5；Windows 三个产物为 v0.6.0 本地实测值（SHA-256 与 `releases/` 目录内文件一致）。
+> ℹ️ macOS 三个产物由 GitHub Actions 在 tag `v0.6.0` 上构建（arm64 only）；Windows 三个产物为本地编译版（SHA-256 与 `releases/` 目录内文件一致）。
 
 ---
 
