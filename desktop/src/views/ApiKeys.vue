@@ -237,7 +237,7 @@ const load = async () => {
       byKey[kid].cached_tokens += r.cached_tokens || 0
       byKey[kid].rows.push(r)
     }
-    keys.value = keyList.map(k => ({ ...k, _stats: byKey[k.id] || null, _revealed: false }))
+    keys.value = (keyList || []).map(k => ({ ...k, _stats: byKey[k.id] || null, _revealed: false }))
   } catch (e) {
     console.error('load keys error:', e)
   }
@@ -248,7 +248,7 @@ const loadAvailableModels = async () => {
   if (availableModels.value.length > 0) return
   try {
     const { data } = await api.listAvailableModels()
-    availableModels.value = data
+    availableModels.value = data || []
   } catch (e) {
     console.error('load available models failed:', e)
   }

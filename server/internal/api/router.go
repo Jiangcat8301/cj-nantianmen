@@ -23,7 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const ServerVersion = "0.5.5"
+const ServerVersion = "0.5.6"
 
 var localMode bool
 
@@ -229,7 +229,8 @@ func listProviders() []map[string]interface{} {
 
 func getKeyModels(apiKeyID int64) []map[string]interface{} {
 	rows, _ := db.Get().Query("SELECT akm.model_id, m.model_name, p.name AS provider_name FROM api_key_models akm JOIN models m ON m.id = akm.model_id JOIN providers p ON p.id = m.provider_id WHERE akm.api_key_id=?", apiKeyID)
-	var out []map[string]interface{}
+	// ponytail: empty list must marshal as [], not null — clients index it as an array.
+	out := []map[string]interface{}{}
 	for _, r := range rows {
 		out = append(out, r)
 	}
@@ -594,7 +595,8 @@ func handleCommLogList(w http.ResponseWriter, r *http.Request) {
 func RegisterProviderRoutes(r chi.Router) {
 	r.Get("/api/admin/providers", func(w http.ResponseWriter, r *http.Request) {
 		providers := listProviders()
-		var out []map[string]interface{}
+		// ponytail: empty list must marshal as [], not null — clients index it as an array.
+		out := []map[string]interface{}{}
 		for _, p := range providers {
 			p["api_key"] = maskKey(db.Str(p["api_key"]))
 			out = append(out, p)
@@ -887,7 +889,8 @@ func RegisterProviderRoutes(r chi.Router) {
 func RegisterApikeyRoutes(r chi.Router) {
 	r.Get("/api/admin/api-keys", func(w http.ResponseWriter, r *http.Request) {
 		rows, _ := db.Get().Query("SELECT a.id, a.key, a.name, a.note, a.assigned_model_id, am.model_name AS assigned_model, ap.name AS assigned_provider_name, datetime(a.created_at,'localtime') as created_at, datetime(a.last_used_at,'localtime') as last_used_at FROM api_keys a LEFT JOIN models am ON am.id = a.assigned_model_id LEFT JOIN providers ap ON ap.id = am.provider_id ORDER BY a.id")
-		var out []map[string]interface{}
+		// ponytail: empty list must marshal as [], not null — clients index it as an array.
+		out := []map[string]interface{}{}
 		for _, r := range rows {
 			r["authorized_models"] = getKeyModels(db.Int64(r["id"]))
 			out = append(out, r)

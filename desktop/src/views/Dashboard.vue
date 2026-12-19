@@ -156,8 +156,8 @@ const loadStats = async () => {
     const [{ data: providers }, { data: keys }, { data: stats }, { data: dm }, { data: dmEmb }] = await Promise.all([
       api.listProviders(), api.listApiKeys(), api.getStats({ range: 'today' }), api.getDefaultModel(), api.getDefaultEmbeddingModel(),
     ])
-    providerCount.value = providers.length
-    keyCount.value = keys.length
+    providerCount.value = (providers || []).length
+    keyCount.value = (keys || []).length
     todayReqs.value = stats.total_requests || 0
     todayTokens.value = (stats.total_input_tokens || 0) + (stats.total_output_tokens || 0)
     let cost = 0

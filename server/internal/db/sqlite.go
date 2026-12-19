@@ -176,7 +176,9 @@ func (d *DB) Query(sql string, args ...interface{}) ([]Row, error) {
 	}
 	defer rows.Close()
 	cols, _ := rows.Columns()
-	var out []Row
+	// ponytail: never return a nil slice — json.Marshal(nil slice) is `null`, and clients
+	// doing `.length` / `.map` on a list crash (desktop UI went blank on an empty DB).
+	out := []Row{}
 	for rows.Next() {
 		vals := make([]interface{}, len(cols))
 		ptrs := make([]interface{}, len(cols))

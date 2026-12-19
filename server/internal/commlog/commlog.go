@@ -182,7 +182,8 @@ func TrimToMax(max int) int {
 }
 
 func mapRows(rows []db.Row) []map[string]interface{} {
-	var out []map[string]interface{}
+	// ponytail: empty list must marshal as [], not null — clients index it as an array.
+	out := []map[string]interface{}{}
 	for _, r := range rows {
 		entry := map[string]interface{}{
 			"id": r["id"], "request_id": r["request_id"], "time": r["time"],

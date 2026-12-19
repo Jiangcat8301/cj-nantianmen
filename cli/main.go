@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const ClientVersion = "0.5.5"
+const ClientVersion = "0.5.6"
 const ServerBinary = "nantianmen-server.exe"
 
 var cfgDir string

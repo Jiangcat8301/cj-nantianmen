@@ -242,7 +242,9 @@ const showEditModel = ref(false)
 const editModelForm = ref({ providerId: null, modelId: null, model_name: '', capability: 'chat', input_price: 0, output_price: 0, cache_hit_price: 0, embedding_dim: 768 })
 
 const load = async () => {
-  try { const { data } = await api.listProviders(); providers.value = data } catch {}
+  // ponytail: server must return [] for empty lists, but guard anyway — one null
+  // here throws inside the template render and blanks the whole view.
+  try { const { data } = await api.listProviders(); providers.value = data || [] } catch {}
 }
 onMounted(load)
 
