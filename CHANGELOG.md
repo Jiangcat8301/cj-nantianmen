@@ -5,6 +5,76 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.6.0] — 2026-12-19
+
+### Changed — 全量依赖 / 工具链升级（Go 1.26.12 · Electron 45 · Vite 8 · Tailwind 4）
+
+一次「跟上游对齐」的版本：把整个工具链从两年前的位置推到 2026-12 的最新稳定版。**零业务逻辑改动**。
+
+#### Go 工具链 + 库
+
+- Go **1.26.3 → 1.26.12**（同大版本 patch）。这 9 个 patch 含安全修复，正好命中本项目：`net/http`（全部接口 + 代理转发）· `crypto/tls`（转发上游 LLM 的 HTTPS）· `mime/multipart`（FRPC 下载）· `crypto/x509` · `net/textproto` · `html/template`
+- `github.com/go-chi/chi/v5` v5.3.1 → **v5.5.0**
+- `modernc.org/sqlite` v1.55.0 → **v1.64.0**（纯 Go 驱动，无 CGO；连带 `modernc.org/libc` v1.80.1 / `golang.org/x/sys` v0.49.0 等）
+
+#### Electron / 构建链
+
+- Electron **33.4.11 → 45.8.2**（33 已于 2025-04-28 EOL，落后 12 个大版本、589 天无安全补丁；Chromium 130 → 156）
+- electron-builder **25.1.8 → 26.18.0**
+- vite **6.4.3 → 8.4.4**（v8 底层换 Rolldown）；`@vitejs/plugin-vue` 5 → **6.1.2**
+- Tailwind **3.4.19 → 4.3.5**（CSS-first）：`@tailwind base/components/utilities` → `@import "tailwindcss"`；postcss 插件换成 `@tailwindcss/postcss`；删除 `tailwind.config.js`（无 `@apply`、无 `dark:` 用法、`theme.extend` 为空，自动 content 检测已覆盖 `src/`）
+- vue **3.5.39 → 3.5.48**；vue-router **4.x → 5.7.6**（4→5 对非文件路由用户无 breaking change）；axios 1.18.1 → **1.22.0**
+- postcss 8.4 → 8.5.35 · autoprefixer 10.4 → 10.7.1 · concurrently 9 → 10.1.0 · wait-on 8 → 9.5.1 · cross-env 7 → 10.1.0
+
+#### CI / GitHub Actions
+
+- `actions/checkout` v4 → **v7** · `actions/setup-go` v5 → **v7** · `actions/setup-node` v4 → **v7** · `actions/upload-artifact` v4 → **v7** · `actions/download-artifact` v4 → **v8** · `softprops/action-gh-release` v2 → **v3**
+- `setup-go` 的 `go-version` 从 `'1.23'` 改为 **`'1.26.12'`**：此前 CI 能过纯靠 `GOTOOLCHAIN=auto` 自动下载 1.26.3 工具链兜底，现在显式钉死到 go.mod 的版本线
+- 顺带消掉 CI 日志里的 `Node.js 20 is deprecated` 警告（action v4 → v7 带 Node 24 runtime）
+
+### Changed — 模型列表按名称降序（0-9 < a-z < A-Z）
+
+provider 的模型列表统一按 `model_name` 字典序**降序**排列，字符序为 `0-9` → `a-z` → `A-Z`。
+
+- 排序落在 server（`server/internal/api/router.go` 的 `sortModelsDesc`）：`GET /api/admin/providers`（嵌套 models）与 `GET /api/admin/providers/{id}/models`，以及 `fetchAndRebuild`（refresh 后返回）—— desktop 模型管理页与 CLI `models ls` 都走这两个端点，所以两边一致
+- 新增 `TestModelListSortOrder`：断言降序 + 「大写字母 > 小写字母」的 collation（ASCII 排序会让 `apple` 排在 `Banana` 前）
+
+#### 升级验证
+
+| 验证项 | 结果 |
+|---|---|
+| `go build ./...` · `go vet ./...` · `go test ./...` | 8 包全过（Go 1.26.12 工具链） |
+| `vite build`（Vite 8 + Tailwind 4） | 通过，100 modules，CSS 34.1 kB |
+| Tailwind 工具类抽样（含 `hover:` / `bg-*/40` 透明度类） | 源码用到的类全部生成在产物 CSS 里 |
+| **Electron 33 → 45 真机探针**（`file://` origin fetch `http://127.0.0.1`） | v33 `OK 200` / v45 `OK 200` —— 行为未变 |
+| preload `contextBridge` 在 Electron 45 沙箱下 | `window.win` 14 个桥接方法就位，`invoke` 正常 |
+| Desktop EXE 双层验证（asar + unpacked server SHA） | 内嵌 server SHA 与独立 server 一致，`--version` = 0.6.0；asar 内 `index-*.js` 与本地 `dist` 同 hash |
+| 模型排序实测（空库回归用测试库灌 8 个模型） | `GET /providers/{id}/models`、`GET /providers` 嵌套 models、CLI `models ls` 三处顺序一致 |
+
+**Electron 42+ 行为变更（须知）**：`electron` npm 包**不再在 `postinstall` 下载二进制**，改为首次 `require('electron')` 时懒下载（或显式 `npx install-electron --no`）。
+`npm install` 之后 `node_modules/electron/dist/` 是空的，这是**正常现象**；`npm run electron:dev` 首次启动会自动下载，
+`electron-builder` 打包时也会自行拉取。
+
+### Fixed — 上游 401 标记 + x-api-key 鉴权
+
+- **上游 401 增加 `"nantianmen":"upstream error"`**：上游（如 DeepSeek）返回 401 时，响应体从 `{"error":"upstream 401: ..."}` 变为 `{"error":"upstream 401: ...","nantianmen":"upstream error"}`，和南天门自己的 401 `{"error":"invalid api key"}` 一眼区分（新增 `llm.UpstreamError` 类型 + `sendProxyError`）
+- **`authApiKey` 接受 `x-api-key` 头**：此前只读 `Authorization: Bearer`，而 `/v1/messages` 的文档 curl 示例（Anthropic 风格）用的是 `x-api-key` → 照示例 curl 必然得到南天门自己的 401 `invalid api key`；现在没有 `Authorization` 时回退读 `x-api-key`
+
+### Added — 局域网共享开关（默认关闭，只监听 127.0.0.1）
+
+- 设置里新增「局域网共享」开关：关闭（默认）→ 只监听 `127.0.0.1`；打开 → 监听 `0.0.0.0`
+- 落盘：`nantianmen-conf.json` 顶层 `lan_share`（旧 conf 无此字段 = false）
+- API：`GET/PUT /api/admin/lan-share`（`GET /api/admin/settings` 也返回 `lan_share`）；改后需重启 server 生效
+- Desktop：系统设置 → 「局域网共享」开关（切换后自动重启服务）
+- CLI：`nantianmen settings lan-share` 查询 / `settings lan-share on|off` 设置
+- 安全：desktop 的 localMode 免密管理现在只对**回环地址**生效 —— 开局域网共享后，局域网来的 `/api/admin/*` 仍须 admin 密码（此前 localMode 会跳过全部管理鉴权）
+
+### Changed — 错误响应 JSON 和通信日志统一带来源
+
+- 所有错误响应 JSON 增加 `"source"`：南天门自身错误 `"nantianmen"`，上游（provider）错误 `"upstream"`
+- 上游错误推广到任意状态码（不再限 401；连不上上游 dial/timeout 也算 upstream）→ 502 `{"error":"upstream 401: ...","source":"upstream","nantianmen":"upstream error"}`
+- 通信日志 `communication_log` 新增 `error_source` 列（自动迁移）；`/api/admin/communication-log` 的 `error` 对象带 `source`；桌面日志页详情显示 `Error <code> · <source>: <message>`
+
 ## [v0.5.6] — 2026-12-19
 
 ### Fixed — 空库时桌面端界面整块空白（null slice → Vue 渲染崩溃）

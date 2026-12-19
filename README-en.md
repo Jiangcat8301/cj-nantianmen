@@ -2,11 +2,11 @@
 
 > **One Key to Summon All Models, Protocols Bent to Will**
 
-[![Status](https://img.shields.io/badge/status-v0.5.6--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.6.0--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
-[![Desktop](https://img.shields.io/badge/desktop-Electron%2033-47848F)]()
+[![Desktop](https://img.shields.io/badge/desktop-Electron%2045-47848F)]()
 [![CLI](https://img.shields.io/badge/CLI-Go%20binary-00ADD8)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
 
@@ -21,18 +21,18 @@ forwards the request to the corresponding celestial court, and translates the re
 
 > One sentence: **a local gateway that lets every Agent access any LLM using any protocol — translation and accounting, all in one box.**
 
-> 🚀 **[v0.5.5](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.5) released** — 2026-12-09. See [CHANGELOG](./CHANGELOG.md).
+> 🚀 **[v0.6.0](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.6.0) released** — 2026-12-19. See [CHANGELOG](./CHANGELOG.md).
 >
 > | Asset | Platform | Arch | Size | SHA-256 | Download |
 > | --- | --- | --- | --- | --- | --- |
-> | Desktop | Windows | x64 | 79.1 MB | `b3cecfb6682cb6d48de409f8cad3d1e8076bb0368ffb74f5b9c9bdc436355309` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-win-x64.exe) |
-> | Server (standalone) | Windows | x64 | 11.7 MB | `6d5bebd15adac9d8b6823e7ccc80671ddc70cb4b76b53876decfe1a5b02733df` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-win-x64.exe) |
-> | CLI | Windows | x64 | 9.3 MB | `516d3e499efaacf5b447d5eb2dbe8d589136807dc0f622ab06a19c10f26ad223` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-win-x64.exe) |
+> | Desktop | Windows | x64 | 114.1 MB | `7ec35633083c84fd35f53290e7150cc22078cd5eceed52efd6ac8b5175af10c5` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-0.6.0-win-x64.exe) |
+> | Server (standalone) | Windows | x64 | 11.8 MB | `ad70b75bd8fea5536dfa36ab39775e6d9169b8e7f8cfbbf9fc111b06e98a344b` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-server-v0.6.0-win-x64.exe) |
+> | CLI | Windows | x64 | 9.4 MB | `03da891ec160a9f78893ef2325c802b9815ca0e3ae896995ff4ee7fc6a86f08d` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-cli-v0.6.0-win-x64.exe) |
 > | Desktop | macOS | arm64 | 117.0 MB | `3d210e01e0e3b1690e2a58f6d49f4a61166b5b3c95bb33928074647f0a3f04ce` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-mac-arm64.dmg) |
 > | Server (standalone) | macOS | arm64 | 16.0 MB | `de24cf6c645f92cdad777750e0aa74f5ea0e00788e612b4a352051addea945e0` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-mac-arm64) |
 > | CLI | macOS | arm64 | 8.5 MB | `b0b76dc46aac838e914f79b3c83968bb1df05a648a7c1b5379e90c51e932362e` | [Download](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-mac-arm64) |
 >
-> ℹ️ The three Windows assets are the locally built ones (SHA-256 matches the files in `releases/`); the three macOS assets were built by GitHub Actions on tag `v0.5.5` (arm64 only).
+> ℹ️ v0.6.0 macOS assets are not built yet (GitHub Actions builds them on the tag) — macOS still points at v0.5.5; the three Windows assets are the v0.6.0 local builds (SHA-256 matches the files in `releases/`).
 
 ---
 
@@ -87,7 +87,7 @@ communication_log.json        # Legacy comm log (pre-v0.2.7); auto-migrated to n
 | Component | Language | Startup |
 |-----------|----------|---------|
 | **server** | Go 1.26 + chi/v5 + modernc.org/sqlite | `cd server && go build -o ../releases/nantianmen-server.exe ./cmd/nantianmen-server/` |
-| **desktop** | Electron 33 + Vue3 + Vite | `cd desktop && npm install && npm run electron:dev` |
+| **desktop** | Electron 45 + Vue3 + Vite | `cd desktop && npm install && npm run electron:dev` |
 | **cli** | Go (stdlib) | `cd cli && go build -o ../releases/nantianmen-cli.exe .` |
 
 ### Communication Flow
@@ -211,8 +211,8 @@ cd server && go build ./... && go vet ./...
 ## Compatibility
 
 - Windows / Linux / macOS
-- Go 1.23+ (server + CLI)
-- Electron 33+ (Desktop)
+- Go 1.26+ (server + CLI)
+- Electron 45+ (Desktop)
 
 ## License
 

@@ -4,11 +4,11 @@
 >
 > *One Key to Summon All Models, Protocols Bent to Will*
 
-[![Status](https://img.shields.io/badge/status-v0.5.6--alpha-blueviolet)]()
+[![Status](https://img.shields.io/badge/status-v0.6.0--alpha-blueviolet)]()
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Go%201.26%20%2B%20chi%2Fv5-00ADD8)]()
 [![DB](https://img.shields.io/badge/db-SQLite3%20%2B%20modernc.org%2Fsqlite-003B57)]()
-[![Desktop](https://img.shields.io/badge/desktop-Electron%2033-47848F)]()
+[![Desktop](https://img.shields.io/badge/desktop-Electron%2045-47848F)]()
 [![CLI](https://img.shields.io/badge/CLI-Go%20binary-00ADD8)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
 
@@ -23,18 +23,18 @@
 
 > 一句话：**一个本地网关，让所有 Agent 用任何协议访问任何 LLM，中间的翻译和记账它全包了。**
 
-> 🚀 **[v0.5.5](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.5.5) 已发布** — 2026-12-09。详见 [CHANGELOG](./CHANGELOG.md)。
+> 🚀 **[v0.6.0](https://github.com/Jiangcat8301/cj-nantianmen/releases/tag/v0.6.0) 已发布** — 2026-12-19。详见 [CHANGELOG](./CHANGELOG.md)。
 >
 > | 产物 | 平台 | 架构 | 大小 | SHA-256 | 下载 |
 > | --- | --- | --- | --- | --- | --- |
-> | Desktop | Windows | x64 | 79.1 MB | `b3cecfb6682cb6d48de409f8cad3d1e8076bb0368ffb74f5b9c9bdc436355309` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-win-x64.exe) |
-> | Server (standalone) | Windows | x64 | 11.7 MB | `6d5bebd15adac9d8b6823e7ccc80671ddc70cb4b76b53876decfe1a5b02733df` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-win-x64.exe) |
-> | CLI | Windows | x64 | 9.3 MB | `516d3e499efaacf5b447d5eb2dbe8d589136807dc0f622ab06a19c10f26ad223` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-win-x64.exe) |
+> | Desktop | Windows | x64 | 114.1 MB | `7ec35633083c84fd35f53290e7150cc22078cd5eceed52efd6ac8b5175af10c5` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-0.6.0-win-x64.exe) |
+> | Server (standalone) | Windows | x64 | 11.8 MB | `ad70b75bd8fea5536dfa36ab39775e6d9169b8e7f8cfbbf9fc111b06e98a344b` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-server-v0.6.0-win-x64.exe) |
+> | CLI | Windows | x64 | 9.4 MB | `03da891ec160a9f78893ef2325c802b9815ca0e3ae896995ff4ee7fc6a86f08d` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.6.0/nantianmen-cli-v0.6.0-win-x64.exe) |
 > | Desktop | macOS | arm64 | 117.0 MB | `3d210e01e0e3b1690e2a58f6d49f4a61166b5b3c95bb33928074647f0a3f04ce` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-0.5.5-mac-arm64.dmg) |
 > | Server (standalone) | macOS | arm64 | 16.0 MB | `de24cf6c645f92cdad777750e0aa74f5ea0e00788e612b4a352051addea945e0` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-server-v0.5.5-mac-arm64) |
 > | CLI | macOS | arm64 | 8.5 MB | `b0b76dc46aac838e914f79b3c83968bb1df05a648a7c1b5379e90c51e932362e` | [下载](https://github.com/Jiangcat8301/cj-nantianmen/releases/download/v0.5.5/nantianmen-cli-v0.5.5-mac-arm64) |
 >
-> ℹ️ Windows 三个产物为本地编译版（SHA-256 与 `releases/` 目录内文件一致）；macOS 三个产物由 GitHub Actions 在 tag `v0.5.5` 上构建（arm64 only）。
+> ℹ️ v0.6.0 的 macOS 产物尚未构建（等 tag 后由 GitHub Actions 出），macOS 暂用 v0.5.5；Windows 三个产物为 v0.6.0 本地实测值（SHA-256 与 `releases/` 目录内文件一致）。
 
 ---
 
@@ -89,7 +89,7 @@ communication_log.json        # 通信日志（v0.2.7 之前的旧文件，首�
 | 组件 | 语言 | 启动方式 | conf+db 落点 |
 |------|------|---------|----------|
 | **server** | Go 1.26 + chi/v5 + modernc.org/sqlite | `cd server && go build -o ../releases/nantianmen-server.exe ./cmd/nantianmen-server/` | 同上（`~/.cj-nantianmen/`） |
-| **desktop** | Electron 33 + Vue3 + Vite | `cd desktop && npm install && npm run electron:dev` | 同上（`~/.cj-nantianmen/`） |
+| **desktop** | Electron 45 + Vue3 + Vite | `cd desktop && npm install && npm run electron:dev` | 同上（`~/.cj-nantianmen/`） |
 | **cli** | Go (stdlib) | `cd cli && go build -o ../releases/nantianmen-cli.exe .` | 同上（探测 127.0.0.1:38271，未起则 spawn） |
 
 **共同规则**：`nantianmen-conf.json` 与 `nantianmen.db` 永远落在 `~/.cj-nantianmen/`，由 server 内 `defaultBaseDir()` 决定（直接取 `os.homedir()` + `.cj-nantianmen`，跨平台一致）。`-c/-D` 显式传任意位置仍生效。
@@ -216,8 +216,8 @@ cd server && go build ./... && go vet ./...
 ## 兼容性
 
 - Windows / Linux / macOS
-- Go 1.23+（server + CLI）
-- Electron 33+（Desktop）
+- Go 1.26+（server + CLI）
+- Electron 45+（Desktop）
 
 ## License
 

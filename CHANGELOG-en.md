@@ -5,6 +5,90 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v0.6.0] — 2026-12-19
+
+### Changed — Full dependency / toolchain upgrade (Go 1.26.12 · Electron 45 · Vite 8 · Tailwind 4)
+
+A "catch up with upstream" release: the whole toolchain moves from where it sat two years ago to the
+latest stable as of 2026-12. **No business-logic change.**
+
+#### Go toolchain + libraries
+
+- Go **1.26.3 → 1.26.12** (same major line, patch only). These 9 patches carry security fixes that hit
+  this project directly: `net/http` (every endpoint + proxy forwarding) · `crypto/tls` (HTTPS to upstream
+  LLMs) · `mime/multipart` (FRPC download) · `crypto/x509` · `net/textproto` · `html/template`
+- `github.com/go-chi/chi/v5` v5.3.1 → **v5.5.0**
+- `modernc.org/sqlite` v1.55.0 → **v1.64.0** (pure-Go driver, no CGO; pulls `modernc.org/libc` v1.80.1 /
+  `golang.org/x/sys` v0.49.0 and friends)
+
+#### Electron / build chain
+
+- Electron **33.4.11 → 45.8.2** (33 went EOL 2025-04-28 — 12 majors and 589 days without a security patch;
+  Chromium 130 → 156)
+- electron-builder **25.1.8 → 26.18.0**
+- vite **6.4.3 → 8.4.4** (v8 switches the bundler to Rolldown); `@vitejs/plugin-vue` 5 → **6.1.2**
+- Tailwind **3.4.19 → 4.3.5** (CSS-first): `@tailwind base/components/utilities` → `@import "tailwindcss"`;
+  postcss plugin is now `@tailwindcss/postcss`; `tailwind.config.js` deleted (no `@apply`, no `dark:` usage,
+  empty `theme.extend`; v4 auto content detection already covers `src/`)
+- vue **3.5.39 → 3.5.48**; vue-router **4.x → 5.7.6** (4→5 has no breaking change for non file-based-routing
+  users); axios 1.18.1 → **1.22.0**
+- postcss 8.4 → 8.5.35 · autoprefixer 10.4 → 10.7.1 · concurrently 9 → 10.1.0 · wait-on 8 → 9.5.1 ·
+  cross-env 7 → 10.1.0
+
+#### CI / GitHub Actions
+
+- `actions/checkout` v4 → **v7** · `actions/setup-go` v5 → **v7** · `actions/setup-node` v4 → **v7** ·
+  `actions/upload-artifact` v4 → **v7** · `actions/download-artifact` v4 → **v8** ·
+  `softprops/action-gh-release` v2 → **v3**
+- `setup-go`'s `go-version` goes from `'1.23'` to **`'1.26.12'`**: CI only worked because `GOTOOLCHAIN=auto`
+  silently downloaded the 1.26.3 toolchain; now the version line is pinned explicitly
+- Also silences the `Node.js 20 is deprecated` warnings in CI logs (action v4 → v7 ships the Node 24 runtime)
+
+### Changed — model lists sorted descending by name (0-9 < a-z < A-Z)
+
+A provider's model list is now sorted by `model_name`, descending, with the collation `0-9` → `a-z` → `A-Z`.
+
+- Sorting lives in the server (`sortModelsDesc` in `server/internal/api/router.go`): `GET /api/admin/providers` (nested models) and `GET /api/admin/providers/{id}/models`, plus `fetchAndRebuild` (returned after refresh) — the desktop model manager and CLI `models ls` both use these endpoints, so they agree
+- New `TestModelListSortOrder`: asserts the descending order and that uppercase ranks above lowercase (plain ASCII would put `apple` before `Banana`)
+
+#### Upgrade verification
+
+| Check | Result |
+|---|---|
+| `go build ./...` · `go vet ./...` · `go test ./...` | 8/8 packages pass (Go 1.26.12 toolchain) |
+| `vite build` (Vite 8 + Tailwind 4) | passes, 100 modules, CSS 34.1 kB |
+| Tailwind utility sampling (incl. `hover:` / `bg-*/40` opacity classes) | every class used in source is present in the built CSS |
+| **Electron 33 → 45 real probe** (`file://` origin fetching `http://127.0.0.1`) | v33 `OK 200` / v45 `OK 200` — behaviour unchanged |
+| preload `contextBridge` under Electron 45 sandbox | `window.win` exposes all 14 bridged methods; `invoke` works |
+| Desktop EXE double-layer verification (asar + unpacked server SHA) | embedded server SHA matches the standalone server, `--version` = 0.6.0; asar `index-*.js` hashes the same as local `dist` |
+| Model sort check (8 models seeded into a scratch DB) | `GET /providers/{id}/models`, `GET /providers` nested models and CLI `models ls` all agree |
+
+**Electron 42+ behaviour change (important)**: the `electron` npm package **no longer downloads its binary
+in `postinstall`** — it downloads lazily on the first `require('electron')` (or explicitly via
+`npx install-electron --no`). A fresh `npm install` leaves `node_modules/electron/dist/` empty, which is
+**expected**; `npm run electron:dev` fetches it on first run, and `electron-builder` fetches its own copy
+when packaging.
+
+### Fixed — upstream 401 marker + x-api-key auth
+
+- **Upstream 401 now carries `"nantianmen":"upstream error"`**: when an upstream (e.g. DeepSeek) returns 401, the response body goes from `{"error":"upstream 401: ..."}` to `{"error":"upstream 401: ...","nantianmen":"upstream error"}` — easy to tell apart from Nantianmen's own 401 `{"error":"invalid api key"}` (new `llm.UpstreamError` type + `sendProxyError`)
+- **`authApiKey` now accepts the `x-api-key` header**: it only read `Authorization: Bearer`, while the `/v1/messages` doc example (Anthropic style) sends `x-api-key` → copying that example always produced Nantianmen's own 401 `invalid api key`; it now falls back to `x-api-key` when `Authorization` is absent
+
+### Added — LAN sharing toggle (default off, binds 127.0.0.1)
+
+- New "LAN Sharing" switch in settings: off (default) → listen on `127.0.0.1`; on → listen on `0.0.0.0`
+- Stored as top-level `lan_share` in `nantianmen-conf.json` (old conf without the field = false)
+- API: `GET/PUT /api/admin/lan-share` (`GET /api/admin/settings` also returns `lan_share`); takes effect after a server restart
+- Desktop: Settings → "LAN Sharing" toggle (restarts the server automatically)
+- CLI: `nantianmen settings lan-share` to read, `settings lan-share on|off` to set
+- Security: the desktop localMode admin bypass is now loopback-only — with LAN sharing on, `/api/admin/*` from LAN still requires the admin password (previously localMode skipped all admin auth)
+
+### Changed — error responses and comm log carry a source tag
+
+- Every error response JSON now includes `"source"`: `"nantianmen"` for gateway-side errors, `"upstream"` for provider errors
+- Upstream errors now cover any status code (not just 401; connection failures count as upstream) → 502 `{"error":"upstream 401: ...","source":"upstream","nantianmen":"upstream error"}`
+- `communication_log` gains an `error_source` column (auto-migrated); the `error` object from `/api/admin/communication-log` carries `source`; the desktop Logs page shows `Error <code> · <source>: <message>`
+
 ## [v0.5.6] — 2026-12-19
 
 ### Fixed — Blank desktop UI on an empty database (null slice → Vue render crash)
