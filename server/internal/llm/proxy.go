@@ -21,6 +21,20 @@ import (
 
 var activeRequests atomic.Int64
 
+// ponytail: v0.6.0 — typed upstream error so the HTTP layer can tell an upstream
+// 401 (bad provider API key) apart from Nantianmen's own "invalid api key" 401.
+type UpstreamError struct {
+	Status int
+	Body   string
+}
+
+func (e *UpstreamError) Error() string {
+	if e.Status == 0 {
+		return "upstream: " + e.Body
+	}
+	return fmt.Sprintf("upstream %d: %s", e.Status, e.Body)
+}
+
 func GetActive() int64 { return activeRequests.Load() }
 func NowStr() string   { return time.Now().Format("2006-01-02 15:04:05") }
 
@@ -161,9 +175,9 @@ func ProxyRequest(body map[string]interface{}, inboundProtocol string, apiKeyID 
 		logEntry(map[string]interface{}{
 			"apiKeyId": apiKeyID, "provider": p, "modelName": entry.ModelName, "modelId": entry.ModelID,
 			"upstreamBody": upstreamBody, "responseBody": "", "inputTokens": 0, "outputTokens": 0, "cachedTokens": 0,
-			"durationMs": durationMs, "error": map[string]interface{}{"code": 0, "message": err.Error()},
+			"durationMs": durationMs, "error": map[string]interface{}{"code": 0, "message": err.Error(), "source": "upstream"},
 		})
-		return nil, err
+		return nil, &UpstreamError{Status: 0, Body: err.Error()}
 	}
 	defer resp.Body.Close()
 
@@ -180,9 +194,9 @@ func ProxyRequest(body map[string]interface{}, inboundProtocol string, apiKeyID 
 		logEntry(map[string]interface{}{
 			"apiKeyId": apiKeyID, "provider": p, "modelName": entry.ModelName, "modelId": entry.ModelID,
 			"upstreamBody": upstreamBody, "responseBody": string(bodyText), "inputTokens": 0, "outputTokens": 0, "cachedTokens": 0,
-			"durationMs": durationMs, "error": map[string]interface{}{"code": resp.StatusCode, "message": string(bodyText)},
+			"durationMs": durationMs, "error": map[string]interface{}{"code": resp.StatusCode, "message": string(bodyText), "source": "upstream"},
 		})
-		return nil, fmt.Errorf("upstream %d: %s", resp.StatusCode, string(bodyText))
+		return nil, &UpstreamError{Status: resp.StatusCode, Body: string(bodyText)}
 	}
 	var data map[string]interface{}
 	json.Unmarshal(bodyText, &data)
@@ -469,9 +483,9 @@ func ProxyEmbeddingRequest(body map[string]interface{}, apiKeyID int64, w http.R
 			"upstreamBody": map[string]interface{}{"model": entry.ModelName, "input_count": arrayLen},
 			"responseBody": "", "inputTokens": 0, "outputTokens": 0, "cachedTokens": 0, "durationMs": durationMs,
 			"cost": 0,
-			"error": map[string]interface{}{"code": 0, "message": err.Error()},
+			"error": map[string]interface{}{"code": 0, "message": err.Error(), "source": "upstream"},
 		})
-		return nil, err
+		return nil, &UpstreamError{Status: 0, Body: err.Error()}
 	}
 	defer resp.Body.Close()
 	bodyText, _ := io.ReadAll(resp.Body)
@@ -486,9 +500,9 @@ func ProxyEmbeddingRequest(body map[string]interface{}, apiKeyID int64, w http.R
 			"upstreamBody": map[string]interface{}{"model": entry.ModelName, "input_count": arrayLen},
 			"responseBody": "", "inputTokens": 0, "outputTokens": 0, "cachedTokens": 0, "durationMs": durationMs,
 			"cost": 0,
-			"error": map[string]interface{}{"code": resp.StatusCode, "message": fmt.Sprintf("Upstream %d: %s", resp.StatusCode, limitStr(string(bodyText), 500))},
+			"error": map[string]interface{}{"code": resp.StatusCode, "message": fmt.Sprintf("Upstream %d: %s", resp.StatusCode, limitStr(string(bodyText), 500)), "source": "upstream"},
 		})
-		return nil, fmt.Errorf("upstream %d: %s", resp.StatusCode, string(bodyText))
+		return nil, &UpstreamError{Status: resp.StatusCode, Body: string(bodyText)}
 	}
 
 	var jsonData map[string]interface{}

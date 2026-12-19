@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const ClientVersion = "0.5.6"
+const ClientVersion = "0.6.0"
 const ServerBinary = "nantianmen-server.exe"
 
 var cfgDir string
@@ -364,6 +364,26 @@ func cmdSettings(a []string) {
 		st, d, _ := call("PUT", "/api/admin/max-response-time", map[string]interface{}{"max_response_time": sec}, nil, false)
 		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d %s\n", st, d); os.Exit(1) }
 		fmt.Printf("max_response_time = %d seconds\n", sec)
+	case "lan-share":
+		// ponytail: v0.6.0 — 局域网共享开关。不带参数=查询，on/off=设置（重启 server 后生效）。
+		if len(a) < 2 {
+			st, d, _ := call("GET", "/api/admin/lan-share", nil, nil, false)
+			if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d\n", st); os.Exit(1) }
+			fmt.Println(string(d))
+			return
+		}
+		arg := strings.ToLower(a[1])
+		if arg != "on" && arg != "off" && arg != "true" && arg != "false" {
+			fmt.Fprintln(os.Stderr, "usage: settings lan-share <on|off>"); os.Exit(1)
+		}
+		on := arg == "on" || arg == "true"
+		st, d, _ := call("PUT", "/api/admin/lan-share", map[string]interface{}{"lan_share": on}, nil, false)
+		if st != 200 { fmt.Fprintf(os.Stderr, "failed: %d %s\n", st, d); os.Exit(1) }
+		if on {
+			fmt.Println("lan_share = on (listens on 0.0.0.0 after server restart)")
+		} else {
+			fmt.Println("lan_share = off (listens on 127.0.0.1 after server restart)")
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown settings command: %s\n", sub); os.Exit(1)
 	}

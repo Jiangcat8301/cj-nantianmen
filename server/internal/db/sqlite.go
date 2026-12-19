@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS communication_log (
   output TEXT NOT NULL DEFAULT '',
   error_code INTEGER,
   error_message TEXT,
+  error_source TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_commlog_time ON communication_log(time DESC);
@@ -138,6 +139,7 @@ func runMigrations() {
 		{"communication_log", "model_id", "INTEGER DEFAULT NULL"},
 		{"usage_stats", "cost", "REAL NOT NULL DEFAULT 0"},
 		{"communication_log", "cost", "REAL NOT NULL DEFAULT 0"},
+		{"communication_log", "error_source", "TEXT NOT NULL DEFAULT ''"},
 	}
 	for _, c := range cols {
 		instance.conn.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", c.table, c.col, c.typ))

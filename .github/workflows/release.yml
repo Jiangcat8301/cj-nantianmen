@@ -15,7 +15,7 @@ on:
     tags: ['v*.*.*']
   workflow_dispatch:
 
-# ponytail: contents:write needed for softprops/action-gh-release@v2 to upload assets
+# ponytail: contents:write needed for softprops/action-gh-release@v3 to upload assets
 # and update release body.
 permissions:
   contents: write
@@ -25,7 +25,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ponytail: extract the vX.Y.Z section from CHANGELOG.md to populate the release body.
       # Use a fixed sentinel (UNLIKELY_EOF_DELIMITER) for the heredoc — markdown bodies can
@@ -56,10 +56,10 @@ jobs:
 
       # ponytail: release.yml is the canonical place to attach notes. The platform build
       # workflows (build-windows.yml, build-mac.yml) attach their own artifacts via
-      # softprops/action-gh-release@v2 — those uploads work without this job, so this is
+      # softprops/action-gh-release@v3 — those uploads work without this job, so this is
       # a notes-only complement. fail_on_unmatched_files: false makes it idempotent.
       - name: Update release body
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}

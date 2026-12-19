@@ -68,4 +68,8 @@ export default {
   // ponytail: v0.5.4 — 全局最大响应时间(秒)：等待 LLM 返回结果的最大等待时间
   getMaxResponseTime: () => api.get('/max-response-time'),
   setMaxResponseTime: (seconds) => api.put('/max-response-time', { max_response_time: seconds }),
+
+  // ponytail: v0.6.0 — 局域网共享开关：开启后 server 监听 0.0.0.0（重启生效）
+  getLanShare: () => api.get('/lan-share'),
+  setLanShare: (enabled) => api.put('/lan-share', { lan_share: enabled }),
 }

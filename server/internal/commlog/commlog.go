@@ -123,20 +123,24 @@ func FlushBuffer() {
 				e[k] = float64(0)
 			}
 		}
-		var code, msg interface{}
+		var code, msg, src interface{}
 		if errMap, ok := e["error"].(map[string]interface{}); ok {
 			code = errMap["code"]
 			msg = errMap["message"]
+			src = errMap["source"]
+		}
+		if src == nil {
+			src = ""
 		}
 		if _, err := d.Run(
-			"INSERT INTO communication_log (request_id, time, user_id, user_name, provider_id, provider_name, model_id, model_name, tokens_input, tokens_output, tokens_cached, cost, duration_ms, input, output, error_code, error_message) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+			"INSERT INTO communication_log (request_id, time, user_id, user_name, provider_id, provider_name, model_id, model_name, tokens_input, tokens_output, tokens_cached, cost, duration_ms, input, output, error_code, error_message, error_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
 			e["request_id"], e["time"], e["user_id"], e["user_name"],
 			e["provider_id"], e["provider_name"],
 			e["modelId"], e["modelName"],
 			e["inputTokens"], e["outputTokens"], e["cachedTokens"],
 			e["cost"], e["durationMs"],
 			strCol(e, "upstreamBody"), strCol(e, "responseBody"),
-			code, msg,
+			code, msg, src,
 		); err != nil {
 			log.Printf("[commlog] flush insert error: %v", err)
 		}
@@ -197,7 +201,7 @@ func mapRows(rows []db.Row) []map[string]interface{} {
 			"input": r["input"], "output": r["output"],
 		}
 		if c := db.Int64(r["error_code"]); c != 0 {
-			entry["error"] = map[string]interface{}{"code": c, "message": db.Str(r["error_message"])}
+			entry["error"] = map[string]interface{}{"code": c, "message": db.Str(r["error_message"]), "source": db.Str(r["error_source"])}
 		}
 		out = append(out, entry)
 	}
@@ -230,7 +234,7 @@ func List(filters map[string]interface{}, page, perPage int) (interface{}, error
 		where = "WHERE " + strings.Join(clauses, " AND ")
 	}
 
-	baseSelect := "c.id, c.request_id, c.time, c.user_id, c.user_name, c.provider_id, c.provider_name, c.model_id, c.model_name, COALESCE(m.model_name, m_legacy.model_name, c.model_name) AS current_model_name, COALESCE(m.capability, m_legacy.capability, 'chat') AS capability, c.tokens_input, c.tokens_output, c.tokens_cached, c.cost, c.duration_ms, c.input, c.output, c.error_code, c.error_message"
+	baseSelect := "c.id, c.request_id, c.time, c.user_id, c.user_name, c.provider_id, c.provider_name, c.model_id, c.model_name, COALESCE(m.model_name, m_legacy.model_name, c.model_name) AS current_model_name, COALESCE(m.capability, m_legacy.capability, 'chat') AS capability, c.tokens_input, c.tokens_output, c.tokens_cached, c.cost, c.duration_ms, c.input, c.output, c.error_code, c.error_message, c.error_source"
 	baseFrom := "communication_log c LEFT JOIN models m ON c.model_id = m.id LEFT JOIN models m_legacy ON c.model_id IS NULL AND m_legacy.provider_id = c.provider_id AND m_legacy.model_name = c.model_name AND m_legacy.deleted_at IS NULL"
 
 	if perPage > 0 {

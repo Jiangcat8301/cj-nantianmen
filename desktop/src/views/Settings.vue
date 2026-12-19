@@ -10,7 +10,26 @@
           class="w-32 px-3 py-2 bg-gray-900 rounded border border-gray-700 text-sm font-mono text-emerald-400 focus:border-emerald-500 focus:outline-none" />
         <span class="text-xs text-gray-500">{{ t('set_port_hint') }}</span>
       </div>
-      <p class="text-xs text-gray-600 mt-2">127.0.0.1:{{ port }}</p>
+      <p class="text-xs text-gray-600 mt-2">{{ listenHost }}:{{ port }}</p>
+    </div>
+
+    <!-- 局域网共享 -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-5 mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <label class="block text-sm font-semibold text-gray-300">{{ t('set_lan_share') }}</label>
+          <p class="text-xs text-gray-500 mt-1">{{ t('set_lan_share_desc') }}</p>
+        </div>
+        <button @click="toggleLanShare" :disabled="lanShareSaving"
+          class="relative w-12 h-6 rounded-full transition-colors duration-200 shrink-0"
+          :class="lanShare ? 'bg-emerald-600' : 'bg-gray-600'">
+          <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full transition-transform duration-200"
+            :class="lanShare ? 'bg-white translate-x-6' : 'bg-gray-300'" />
+        </button>
+      </div>
+      <p class="text-xs mt-3">
+        <span :class="lanShare ? 'text-emerald-400' : 'text-gray-500'">{{ lanShare ? t('set_autostart_on') : t('set_autostart_off') }}</span>
+      </p>
     </div>
 
     <!-- 开机自动启动 -->
@@ -106,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, inject, onMounted } from 'vue'
+import { ref, inject, onMounted, computed } from 'vue'
 import api from '../lib/api'
 
 const t = inject('t')
@@ -114,6 +133,10 @@ const modalRef = inject('modal')
 const win = typeof window !== 'undefined' ? window.win : null
 const port = ref(38271)
 const autostart = ref(false)
+// ponytail: v0.6.0 — 局域网共享开关（监听 0.0.0.0）
+const lanShare = ref(false)
+const lanShareSaving = ref(false)
+const listenHost = computed(() => lanShare.value ? '0.0.0.0' : '127.0.0.1')
 const dbInfo = ref({})
 const dbPathInput = ref('')
 const dbSaving = ref(false)
@@ -139,6 +162,22 @@ const toggleAutostart = async () => {
     } catch {}
   } else {
     autostart.value = next
+  }
+}
+
+// ponytail: v0.6.0 — 监听地址只在 server 启动时读取 → 保存后立刻重启服务使生效
+const toggleLanShare = async () => {
+  const next = !lanShare.value
+  lanShareSaving.value = true
+  try {
+    await api.setLanShare(next)
+    lanShare.value = next
+    if (win && win.serverRestart) await win.serverRestart()
+    if (modalRef?.value) await modalRef.value.show({ mode: 'alert', title: '✓', message: t('set_save') + ' ✓' })
+  } catch (e) {
+    if (modalRef?.value) await modalRef.value.show({ mode: 'alert', title: 'Error', message: '保存失败: ' + (e.response?.data?.error || e.message) })
+  } finally {
+    lanShareSaving.value = false
   }
 }
 
@@ -236,6 +275,11 @@ onMounted(async () => {
   try {
     const { data } = await api.getMaxResponseTime()
     maxResponseTime.value = data.max_response_time || 300
+  } catch {}
+  // ponytail: v0.6.0 — load LAN sharing state
+  try {
+    const { data } = await api.getLanShare()
+    lanShare.value = !!data.lan_share
   } catch {}
 })
 </script>

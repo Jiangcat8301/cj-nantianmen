@@ -1,8 +1,6 @@
 /* iconfont is imported via main.js (so its @font-face comes first). */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
 body {
   margin: 0;

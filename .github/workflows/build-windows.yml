@@ -18,13 +18,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.23'
-          # ponytail: go.mod says 1.26.3 which doesn't exist on GHA yet.
-          # 1.23 is the latest stable; the module downgrades cleanly.
+          go-version: '1.26.12'
 
       - name: Build Go server (windows amd64)
         working-directory: server
@@ -32,7 +30,7 @@ jobs:
           go build -o ../releases/nantianmen-server-${{ github.ref_name }}-win-x64.exe ./cmd/nantianmen-server/
 
       - name: Upload server artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nantianmen-windows-server-${{ github.ref_name }}
           if-no-files-found: error
@@ -40,7 +38,7 @@ jobs:
           path: releases/nantianmen-server-*-win-x64.exe
 
       - name: Attach server EXE to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: releases/nantianmen-server-*-win-x64.exe
           fail_on_unmatched_files: false
@@ -49,11 +47,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.23'
+          go-version: '1.26.12'
 
       - name: Build Go CLI (windows amd64)
         working-directory: cli
@@ -61,7 +59,7 @@ jobs:
           go build -o ../releases/nantianmen-cli-${{ github.ref_name }}-win-x64.exe .
 
       - name: Upload CLI artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nantianmen-windows-cli-${{ github.ref_name }}
           if-no-files-found: error
@@ -69,7 +67,7 @@ jobs:
           path: releases/nantianmen-cli-*-win-x64.exe
 
       - name: Attach CLI EXE to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: releases/nantianmen-cli-*-win-x64.exe
           fail_on_unmatched_files: false
@@ -79,7 +77,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ponytail: sync desktop/package.json version from tag.
       - name: Sync version from tag
@@ -94,12 +92,12 @@ jobs:
       # ponytail: download the Go server binary built by the `server` job.
       # extraResources expects server/../releases/nantianmen-server-*.exe.
       - name: Download Go server binary
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nantianmen-windows-server-${{ github.ref_name }}
           path: releases/
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -125,7 +123,7 @@ jobs:
         run: npm run electron:build
 
       - name: Upload desktop artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nantianmen-windows-desktop-${{ github.ref_name }}
           if-no-files-found: error
@@ -133,7 +131,7 @@ jobs:
           path: releases/nantianmen-*-win-x64.exe
 
       - name: Attach desktop EXE to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: releases/nantianmen-*-win-x64.exe
           fail_on_unmatched_files: false

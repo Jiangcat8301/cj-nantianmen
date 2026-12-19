@@ -36,6 +36,8 @@ type Config struct {
 	// ponytail: v0.5.4 — 全局最大响应时间(秒)：等待 LLM 返回结果的最大等待时间。
 	// 0 = 用默认 300s。chat completions 的上游超时读这里，改后立即生效(每次请求读 conf)。
 	MaxResponseTime int `json:"max_response_time"`
+	// ponytail: v0.6.0 — 局域网共享开关。false(默认)=仅 127.0.0.1，true=监听 0.0.0.0。改后需重启 server。
+	LanShare bool `json:"lan_share"`
 	// ponytail: v0.5.0 — FRPC reverse-proxy (公网穿透). Desktop/CLI manage the child process;
 	// server only persists config so multi-process stays in sync via shared nantianmen-conf.json.
 	Frpc *FrpcConfig `json:"frpc,omitempty"`

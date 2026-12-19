@@ -57,13 +57,23 @@ func main() {
 
 	// Override port/host from flags
 	if *port > 0 { c.ServerPort = *port }
-	if *host != "" { c.ServerHost = *host }
 
 	listenHost := "127.0.0.1"
 	listenPort := 38271
 	if c.Initialized {
 		listenHost = c.ServerHost
 		listenPort = c.ServerPort
+	}
+	// ponytail: v0.6.0 — LAN sharing toggle binds 0.0.0.0; explicit -host flag still wins.
+	// Empty listenHost would mean "all interfaces", so fall back to loopback.
+	if c.LanShare {
+		listenHost = "0.0.0.0"
+	}
+	if *host != "" {
+		listenHost = *host
+	}
+	if listenHost == "" {
+		listenHost = "127.0.0.1"
 	}
 
 	// Init DB if initialized

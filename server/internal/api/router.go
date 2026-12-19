@@ -4,11 +4,14 @@ import (
 	"crypto/md5"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +26,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const ServerVersion = "0.5.6"
+const ServerVersion = "0.6.0"
 
 var localMode bool
 
@@ -40,8 +43,22 @@ func sendJSON(w http.ResponseWriter, code int, v interface{}) {
 	w.Write(b)
 }
 
+// ponytail: v0.6.0 — every error body carries "source" so callers can tell
+// Nantianmen's own errors from upstream (provider) errors at a glance.
 func sendError(w http.ResponseWriter, code int, msg string) {
-	sendJSON(w, code, map[string]string{"error": msg})
+	sendJSON(w, code, map[string]string{"error": msg, "source": "nantianmen"})
+}
+
+// ponytail: v0.6.0 — any error coming back from the upstream provider (HTTP 4xx/5xx
+// or connection failure) is tagged source=upstream (+ the "nantianmen":"upstream error"
+// marker from the 401 fix). Non-UpstreamError failures stay source=nantianmen.
+func sendProxyError(w http.ResponseWriter, err error) {
+	var ue *llm.UpstreamError
+	if errors.As(err, &ue) {
+		sendJSON(w, 502, map[string]string{"error": err.Error(), "source": "upstream", "nantianmen": "upstream error"})
+		return
+	}
+	sendError(w, 502, err.Error())
 }
 
 func md5Hash(s string) string {
@@ -73,7 +90,7 @@ func AdminAuth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if localMode {
+		if localMode && isLoopbackRequest(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -105,9 +122,24 @@ func AdminAuth(next http.Handler) http.Handler {
 	})
 }
 
+// ponytail: v0.6.0 — localMode skips admin auth only for loopback callers, so
+// enabling LAN sharing never exposes /api/admin/* without the admin password.
+func isLoopbackRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func authApiKey(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	auth := r.Header.Get("Authorization")
 	token := strings.TrimPrefix(auth, "Bearer ")
+	if token == "" {
+		// ponytail: v0.6.0 — Anthropic-style clients (and the /v1/messages doc example) send x-api-key.
+		token = r.Header.Get("x-api-key")
+	}
 	if token == "" || !strings.HasPrefix(token, "skm-") {
 		sendError(w, 401, "invalid api key")
 		return 0, false
@@ -194,6 +226,50 @@ func validateName(name string) error {
 	return nil
 }
 
+// ponytail: v0.6.0 — model list display order: descending by model_name, with the
+// collation 0-9 < a-z < A-Z (digits, then lowercase, then uppercase). Anything
+// else (punctuation, CJK) keeps its code point.
+func modelNameRank(r rune) int {
+	switch {
+	case r >= '0' && r <= '9':
+		return 1000 + int(r-'0')
+	case r >= 'a' && r <= 'z':
+		return 2000 + int(r-'a')
+	case r >= 'A' && r <= 'Z':
+		return 3000 + int(r-'A')
+	default:
+		return int(r)
+	}
+}
+
+func modelNameCmp(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	for i := 0; i < len(ra) && i < len(rb); i++ {
+		ka, kb := modelNameRank(ra[i]), modelNameRank(rb[i])
+		if ka != kb {
+			if ka < kb {
+				return -1
+			}
+			return 1
+		}
+	}
+	switch {
+	case len(ra) < len(rb):
+		return -1
+	case len(ra) > len(rb):
+		return 1
+	}
+	return 0
+}
+
+// sortModelsDesc sorts rows in place: model_name descending (0-9 < a-z < A-Z).
+func sortModelsDesc(rows []db.Row) []db.Row {
+	sort.SliceStable(rows, func(i, j int) bool {
+		return modelNameCmp(db.Str(rows[i]["model_name"]), db.Str(rows[j]["model_name"])) > 0
+	})
+	return rows
+}
+
 func listProviders() []map[string]interface{} {
 	rows, _ := db.Get().Query("SELECT * FROM providers WHERE deleted_at IS NULL ORDER BY id")
 	if len(rows) == 0 {
@@ -212,17 +288,21 @@ func listProviders() []map[string]interface{} {
 	for i, p := range rows {
 		byID[db.Int64(p["id"])] = i
 	}
+	byProvider := map[int][]db.Row{}
 	for _, m := range modelRows {
 		idx, ok := byID[db.Int64(m["provider_id"])]
 		if !ok {
 			continue
 		}
-		prev, _ := rows[idx]["models"].([]interface{})
-		if prev == nil {
-			prev = []interface{}{}
+		byProvider[idx] = append(byProvider[idx], m)
+	}
+	for idx, ms := range byProvider {
+		sortModelsDesc(ms)
+		out := make([]interface{}, 0, len(ms))
+		for _, m := range ms {
+			out = append(out, m)
 		}
-		prev = append(prev, m)
-		rows[idx]["models"] = prev
+		rows[idx]["models"] = out
 	}
 	return rows
 }
@@ -314,7 +394,7 @@ func fetchAndRebuild(providerID int64) []map[string]interface{} {
 	}
 	modelmap.RebuildModelMap()
 	result, _ := db.Get().Query("SELECT * FROM models WHERE provider_id=? AND deleted_at IS NULL ORDER BY id", providerID)
-	return result
+	return sortModelsDesc(result)
 }
 
 func handleProviderHealth(w http.ResponseWriter, r *http.Request) {
@@ -340,7 +420,7 @@ func handleProviderHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		sendJSON(w, 200, map[string]interface{}{"healthy": false, "error": err.Error()})
+		sendJSON(w, 200, map[string]interface{}{"healthy": false, "error": err.Error(), "source": "upstream"})
 		return
 	}
 	defer resp.Body.Close()
@@ -441,7 +521,7 @@ func RegisterAdminRoutes(r chi.Router) {
 	})
 	r.Get("/api/admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		c := conf.GetConf()
-		sendJSON(w, 200, map[string]interface{}{"host": c.ServerHost, "port": c.ServerPort, "database": c.Database, "proxy": c.Proxy, "proxy_url": c.ProxyURL, "max_response_time": conf.GetMaxResponseTime()})
+		sendJSON(w, 200, map[string]interface{}{"host": c.ServerHost, "port": c.ServerPort, "database": c.Database, "proxy": c.Proxy, "proxy_url": c.ProxyURL, "max_response_time": conf.GetMaxResponseTime(), "lan_share": c.LanShare})
 	})
 	r.Put("/api/admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		c := conf.GetConf()
@@ -475,6 +555,21 @@ func RegisterAdminRoutes(r chi.Router) {
 		}
 		conf.UpdateConf(map[string]interface{}{"max_response_time": sec})
 		sendJSON(w, 200, map[string]interface{}{"ok": true, "max_response_time": sec})
+	})
+	// ponytail: v0.6.0 — 局域网共享开关。true → server 下次启动监听 0.0.0.0；false(默认) → 127.0.0.1。
+	r.Get("/api/admin/lan-share", func(w http.ResponseWriter, r *http.Request) {
+		sendJSON(w, 200, map[string]interface{}{"lan_share": conf.GetConf().LanShare})
+	})
+	r.Put("/api/admin/lan-share", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&body)
+		v, ok := body["lan_share"].(bool)
+		if !ok {
+			sendError(w, 400, "lan_share must be a boolean")
+			return
+		}
+		conf.UpdateConf(map[string]interface{}{"lan_share": v})
+		sendJSON(w, 200, map[string]interface{}{"ok": true, "lan_share": v, "restart_required": true})
 	})
 	r.Put("/api/admin/proxy", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]interface{}
@@ -695,7 +790,7 @@ func RegisterProviderRoutes(r chi.Router) {
 	r.Get("/api/admin/providers/{id}/models", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(chi.URLParam(r, "id"))
 		rows, _ := db.Get().Query("SELECT * FROM models WHERE provider_id=? AND deleted_at IS NULL ORDER BY id", id)
-		sendJSON(w, 200, rows)
+		sendJSON(w, 200, sortModelsDesc(rows))
 	})
 	r.Put("/api/admin/providers/{id}/models/{modelId}", func(w http.ResponseWriter, r *http.Request) {
 		mid, _ := strconv.Atoi(chi.URLParam(r, "modelId"))
@@ -997,7 +1092,7 @@ func RegisterLLMRoutes(r chi.Router) {
 		}
 		result, err := llm.ProxyRequest(body, "openai", apiKeyID, w)
 		if err != nil {
-			sendError(w, 502, err.Error())
+			sendProxyError(w, err)
 			return
 		}
 		if result != nil {
@@ -1019,7 +1114,7 @@ func RegisterLLMRoutes(r chi.Router) {
 		}
 		result, err := llm.ProxyRequest(body, "anthropic", apiKeyID, w)
 		if err != nil {
-			sendError(w, 502, err.Error())
+			sendProxyError(w, err)
 			return
 		}
 		if result != nil {
@@ -1043,7 +1138,7 @@ func RegisterLLMRoutes(r chi.Router) {
 		}
 		result, err := llm.ProxyEmbeddingRequest(body, apiKeyID, w)
 		if err != nil {
-			sendError(w, 502, err.Error())
+			sendProxyError(w, err)
 			return
 		}
 		if result != nil {

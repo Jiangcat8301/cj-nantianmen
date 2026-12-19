@@ -94,7 +94,7 @@
                 {{ formatDuration(l.duration_ms) }}
               </td>
               <td class="py-2 px-2">
-                <span v-if="l.error" class="text-red-400 text-xs" :title="l.error.message">✕ {{ l.error.code }}</span>
+                <span v-if="l.error" class="text-red-400 text-xs" :title="(l.error.source ? '[' + l.error.source + '] ' : '') + l.error.message">✕ {{ l.error.code }}</span>
                 <span v-else class="text-emerald-400 text-xs">✓</span>
               </td>
               <td class="py-2 px-2">
@@ -133,7 +133,7 @@
                   </div>
                 </div>
                 <div v-if="l.error" class="mt-3 p-2 bg-red-500/10 rounded text-xs text-red-400">
-                  Error {{ l.error.code }}: {{ l.error.message }}
+                  Error {{ l.error.code }}<span v-if="l.error.source"> · {{ l.error.source }}</span>: {{ l.error.message }}
                 </div>
               </td>
             </tr>
